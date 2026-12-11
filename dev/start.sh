@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Start the local environment of a game in one command: clones the projects the first time,
+# then everything with Docker (build, watch mode). Stop it with Ctrl+C.
+#
+# Usage: ./start.sh <warhammer|lut> [--real]
+#   (default)  invented demo data
+#   --real     the real data of the game: its data packs in dev/data/ (rpg-data-<game>.zip and
+#              rpg-data-<game>-demo.zip, or the folders of rpg-game-data), or in GAME_DATA_DIR
+#
+# The two modes have separate databases: switching keeps what was done in each.
+# Same as: GAME_DATA=<mock|real> docker compose --profile <game> up --build --watch
+set -euo pipefail
+DEV=$(cd "$(dirname "$0")" && pwd)
+cd "$DEV"
+
+usage() {
+    echo "usage: $0 <warhammer|lut> [--real]"
+    exit 1
+}
+
+[ $# -eq 1 ] || [ $# -eq 2 ] || usage
+GAME=$1
+case "$GAME" in
+    warhammer | lut) ;;
+    *) usage ;;
+esac
+GAME_DATA=mock
+if [ $# -eq 2 ]; then
+    [ "$2" = "--real" ] || usage
+    GAME_DATA=real
+fi
+
+command -v docker >/dev/null || { echo "Docker is not installed: see https://docs.docker.com/get-docker/"; exit 1; }
+docker info >/dev/null 2>&1 || { echo "Docker is not running (or this user can't use it): start Docker and try again"; exit 1; }
+docker compose version >/dev/null 2>&1 || { echo "Docker Compose is missing: install the docker compose plugin"; exit 1; }
+
+# the projects, the first time
+if [ ! -d "$DEV/../projects/$GAME-be" ]; then
+    "$DEV/setup.sh"
+fi
+
+# real data: the packs must be there (game-data-<game> checks them in detail)
+if [ "$GAME_DATA" = real ]; then
+    DATA_DIR=${GAME_DATA_DIR:-$DEV/data}
+    shopt -s nullglob
+    zips=("$DATA_DIR"/*.zip)
+    if [ ! -f "$DATA_DIR/$GAME/manifest" ] && [ ${#zips[@]} -eq 0 ]; then
+        echo "No real data of $GAME in $DATA_DIR."
+        echo "Copy there the files you received (rpg-data-$GAME.zip and rpg-data-$GAME-demo.zip),"
+        echo "then run again: $0 $GAME --real"
+        exit 1
+    fi
+fi
+
+echo "Starting $GAME with the $([ "$GAME_DATA" = real ] && echo real || echo invented) data."
+echo "The first time it takes a few minutes. Then open http://localhost:4200"
+echo "Demo accounts: master@demo.local / player@demo.local, password demo-password. Stop: Ctrl+C"
+echo
+export GAME_DATA
+exec docker compose --profile "$GAME" up --build --watch

@@ -1,0 +1,139 @@
+# Production on the EC2 instance: PostgreSQL, the services and the frontend in Docker.
+# Nginx (TLS, certbot) stays on the host and proxies to the ports published on 127.0.0.1.
+# Copied to ~/gdr-docker/compose.yaml by deploy.sh. See README.md in this folder.
+#
+# Files on the server, next to this one (never touched by the deploy; examples in this
+# folder: .env.example, env/*.env.example):
+#   .env              POSTGRES_PASSWORD and GDR_DB_PASSWORD (by hand); REGISTRY, GAME and
+#                     COMPOSE_PROFILES written by update.sh; optional <SERVICE>_TAG (rollback)
+#   env/<service>.env production settings of each service (DATABASE_URL, RESEND_API_KEY...)
+#   certs/            JWT keys of auth-server
+# create-databases.sh, copied by the deploy: run by postgres on an empty data folder only.
+# Database files: /srv/gdr/pgdata (bind mount: `docker compose down -v` does not delete it).
+#
+# Images are built and pushed to GHCR by the CI of each project (push to main):
+# tags latest and sha-<commit>. The server pulls latest unless a <SERVICE>_TAG in .env
+# pins a sha-<commit> (rollback). The packages are public: no login needed to pull.
+
+name: gdr
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-node: &node
+  restart: unless-stopped
+  # tini as PID 1: forwards SIGTERM to node, so `docker compose stop` is immediate
+  init: true
+  logging: *logging
+
+# every 2s while starting (depends_on and --wait react quickly), then once a minute:
+# a check every few seconds floods the service logs
+x-healthcheck: &healthcheck
+  start_period: 1m
+  start_interval: 2s
+  interval: 1m
+  timeout: 5s
+  retries: 3
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # read by create-databases.sh, on an empty data folder only (new installation)
+      GDR_DB_PASSWORD: ${GDR_DB_PASSWORD:-}
+    volumes:
+      - /srv/gdr/pgdata:/var/lib/postgresql/data
+      - ./create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
+    # for psql/DBeaver through an SSH tunnel; 5433 so it doesn't clash with a host PostgreSQL
+    ports: ["127.0.0.1:5433:5432"]
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+    # default 10s, then SIGKILL: give PostgreSQL time for a clean shutdown
+    stop_grace_period: 30s
+    logging: *logging
+
+  auth-server:
+    <<: *node
+    image: ${REGISTRY:?set REGISTRY in .env}/rpg-auth-server:${AUTH_SERVER_TAG:-latest}
+    env_file: env/auth-server.env
+    environment:
+      SERVER_PORT: 3000
+      API_PREFIX: /auth/v1
+      NODE_OPTIONS: --max-old-space-size=160
+    volumes:
+      # relative paths in the env file (certs/private.key) resolve from /app
+      - ./certs:/app/certs:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    # the other services download the JWT public key at startup
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/auth/v1/public-key').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+  youtube-stream:
+    <<: *node
+    image: ${REGISTRY:?set REGISTRY in .env}/rpg-youtube-stream:${YOUTUBE_STREAM_TAG:-latest}
+    env_file: env/youtube-stream.env
+    environment:
+      SERVER_PORT: 3002
+      API_PREFIX: /youtube_stream/v1
+      AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
+      NODE_OPTIONS: --max-old-space-size=160
+    ports: ["127.0.0.1:3002:3002"]
+    depends_on:
+      auth-server: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/youtube_stream/v1/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+  warhammer-be:
+    <<: *node
+    profiles: [warhammer]
+    image: ${REGISTRY:?set REGISTRY in .env}/rpg-warhammer-be:${WARHAMMER_BE_TAG:-latest}
+    env_file: env/warhammer-be.env
+    environment:
+      SERVER_PORT: 3003
+      API_PREFIX: /warhammer/v1
+      AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
+      NODE_OPTIONS: --max-old-space-size=160
+    ports: ["127.0.0.1:3003:3003"]
+    depends_on:
+      auth-server: { condition: service_healthy }
+    # /health/ready also checks the database; outside API_PREFIX, so not reachable through Nginx
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health/ready').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+  lut-be:
+    <<: *node
+    profiles: [lut]
+    image: ${REGISTRY:?set REGISTRY in .env}/rpg-lut-be:${LUT_BE_TAG:-latest}
+    env_file: env/lut-be.env
+    environment:
+      SERVER_PORT: 3001
+      API_PREFIX: /lut/v1
+      AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
+      NODE_OPTIONS: --max-old-space-size=160
+    ports: ["127.0.0.1:3001:3001"]
+    depends_on:
+      auth-server: { condition: service_healthy }
+    # lut-be has no health route: any HTTP answer (401 without a token) means it is up
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/').then(r => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))"]
+
+  # static files of the game's build, served by the Nginx inside the image
+  frontend:
+    image: ${REGISTRY:?set REGISTRY in .env}/rpg-frontend-${GAME:?set GAME in .env}:${FRONTEND_TAG:-latest}
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:80"]
+    # wget is BusyBox's, in nginx:alpine; 127.0.0.1 because Nginx listens on IPv4 only
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+    logging: *logging

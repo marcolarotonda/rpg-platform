@@ -1,0 +1,160 @@
+# Local development
+
+Everything runs in Docker. Prerequisites: **Docker** with Compose, git.
+For the architecture and the projects, see the [main README](../README.md).
+
+## Start
+
+```bash
+git clone https://github.com/marcolarotonda/rpg-platform.git
+cd rpg-platform/dev
+./start.sh warhammer            # or: lut; add --real for the real game data
+```
+
+`start.sh` clones the projects the first time, then starts everything; Ctrl+C stops it.
+It is a shortcut for:
+
+```bash
+./setup.sh                                        # clones the projects into ../projects/
+docker compose --profile warhammer up --build --watch     # or: --profile lut
+```
+
+All the commands in this page run from `dev/`.
+
+## How it works
+
+Each project has a multi-stage `Dockerfile` whose final stage is a production image
+(compiled code only, or Nginx for the frontend). [`compose.yaml`](compose.yaml) is for
+local development only: each service runs from the `base` stage of its Dockerfile
+(all dependencies and the source code) in watch mode, with development credentials
+and the ports published on localhost.
+
+The first start builds the images (a few minutes), then auth-server and the game backend
+run `npm run db:init`: auth-server creates the JWT keys, each of them applies its database
+migrations (see [below](#changing-the-database-schema)) and, on an empty database, adds
+the demo data ([invented or real](#game-data)). Later starts only apply the migrations
+they don't have yet. To start over from scratch (demo data included), delete the database
+volume of the current mode with `docker compose --profile warhammer down -v`.
+
+`--build` rebuilds the images whose project changed (for example after `./setup.sh`
+has pulled new commits): without it Compose reuses the existing images and runs the old
+code. With `--watch`, Docker Compose copies every change under `../projects/*/src` into the
+containers, where the dev servers reload, rebuilds an image when its `package-lock.json`
+changes, and restarts a backend when its `drizzle/` folder (a new migration) changes.
+
+If port 5432 is taken by a local PostgreSQL, choose another one for the container:
+`POSTGRES_PORT=5433 docker compose --profile warhammer up --build --watch`, or set it once in
+`.env` (copy [`.env.example`](.env.example): Compose reads it by itself).
+
+## Changing the database schema
+
+The schema of each backend (auth-server, warhammer-be, lut-be) is defined by its Drizzle
+models (`src/db/schema*`) and reaches every database through **migrations**: SQL files in
+the project's `drizzle/` folder, committed with the code. The same files build the
+development database, the test databases and production.
+
+1. Change the models.
+2. In the project: `npm run db:generate`. drizzle-kit compares the models with the last
+   snapshot (`drizzle/meta/`) and writes `drizzle/NNNN_<name>.sql` with only the change
+   (add `-- --name <name>` for a readable name).
+3. **Read the SQL**, then commit it with the code that needs it.
+
+Where it gets applied: `db:init` (development, at every start of the container: with
+`--watch`, a new file in `drizzle/` restarts it), the integration tests (each test
+container), the server itself at startup, before it listens (production, at the deploy), and
+the one-shot init containers of the [demo bundle](../demo/README.md) (`dist/src/db/init.js`,
+before the server).
+Applied migrations are recorded in the table `drizzle.__drizzle_migrations` of each
+database; the pending ones run in order, in one transaction: if one fails, none is applied.
+
+Rules:
+
+- **Never edit or delete a committed migration.** A database that already applied it won't
+  run it again: fix things with a new migration. Same for `drizzle/meta/`: drizzle-kit
+  writes it.
+- **No down migrations**: undoing a change is a new migration that does the opposite.
+- **Renames**: drizzle-kit asks whether a column/table is renamed or new. A wrong answer
+  generates a `DROP` and the data is lost: check the SQL.
+- **Generate when the branch is ready to merge.** The migrator runs only the migrations
+  newer than the last applied one (the `when` in `drizzle/meta/_journal.json`, set at
+  generation): a migration created on a branch before another one already deployed would
+  be skipped. If two branches both add one, regenerate the second after merging the first.
+- **What the models can't express** (triggers, functions, data fixes):
+  `npm run db:generate -- --custom --name <name>` creates an empty migration to write by
+  hand (e.g. warhammer-be's `0001_group_specialization_triggers.sql`).
+- **Constraint names**: in production many constraints of auth and warhammer have different
+  names from the models. A generated migration that drops or alters one of them fails there
+  (nothing is changed, the server doesn't start): rename it in the SQL before committing.
+- **New table**: add it to the `TRUNCATE` of the integration tests, or its rows leak from a
+  test to the next.
+- **Never `drizzle-kit push`** against a database that uses migrations: it changes the
+  schema without recording anything.
+
+## Files
+
+| File | |
+|---|---|
+| [`start.sh`](start.sh) | one command: clones the projects the first time, then starts a game with invented or real data |
+| [`compose.yaml`](compose.yaml) | PostgreSQL, the services and the frontend in watch mode |
+| [`create-databases.sql`](create-databases.sql) | creates the four databases the first time the postgres volume is created |
+| [`load-game-data.sh`](load-game-data.sh) | run by the `game-data-<game>` service: loads the real data packs with `GAME_DATA=real` |
+| [`setup.sh`](setup.sh) | clones the projects listed in `repos.txt` into `../projects/`, or updates them (`--no-pull` to skip the update) |
+| [`repos.txt`](repos.txt) | the projects and their git URLs |
+| [`.env.example`](.env.example) | optional settings (`GAME_DATA`, `GAME_DATA_DIR`, `POSTGRES_PORT`): copy to `.env` |
+| `data/` | the real data packs, if you have them (ignored by git) |
+
+The Compose project is named `rpg-platform` (`name:` in `compose.yaml`): containers and
+the database volumes are `rpg-platform*`, not `dev-*`.
+
+## Demo users
+
+Open http://localhost:4200 and log in with one of the demo users:
+
+| Email | Password | Can control the music |
+|---|---|---|
+| `master@demo.local` | `demo-password` | yes |
+| `player@demo.local` | `demo-password` | no |
+
+They already have their game role (*master* and *player*), and the player has a
+ready-made character (with the real data: if the demo pack is there, see below). Use the
+two users in two browsers (or a private window) to see the shared music player in action.
+
+## Game data
+
+Two modes, chosen at every start:
+
+| Mode | How | Data |
+|---|---|---|
+| **invented** (default) | `./start.sh warhammer` or `GAME_DATA=mock` | a small set of invented demo data |
+| **real** | `./start.sh warhammer --real` or `GAME_DATA=real` | the real rules of the game, from its data packs |
+
+The real rule data (careers, talents, spells, classes, races...) comes from the published
+rulebooks and **is not distributed** with the code. Without it the databases get a small
+set of **invented demo data**: a few races, classes and careers, talents, equipment, spells
+and prayers, with original names and descriptions, enough to try every feature. Each game
+backend has it in `src/db/demo/`, auth-server has the demo users in `src/db/demo/users.ts`.
+The production images contain it too, for the demo bundle ([demo/README.md](../demo/README.md)),
+but the production server never runs it.
+
+**Real data.** Put the data packs you received in `dev/data/` (ignored by git), as they are:
+
+```
+dev/data/
+├── rpg-data-warhammer.zip        the rules (required)
+└── rpg-data-warhammer-demo.zip   the demo users' game data and a character (optional)
+```
+
+The folders `warhammer/`, `warhammer-demo/` of the private repository `rpg-game-data` work
+too, or point to its clone with `GAME_DATA_DIR=../../rpg-game-data` (in `.env`). At the first
+start in real mode, the `game-data-<game>` service loads them into the empty database, after
+the backend applied the migrations; then the frontend starts. If the rules pack is missing,
+the start stops with a message. Packs and loading: [game-data/README.md](../game-data/README.md).
+
+**Switching** keeps the data of both modes: each has its own database volume
+(`rpg-platform_pgdata-mock`, `rpg-platform_pgdata-real`), with all the databases (auth too).
+`down -v` deletes only the volume of the current mode. The volume of the old single-mode
+setup, `rpg-platform_pgdata`, is no longer used: delete it with
+`docker volume rm rpg-platform_pgdata`.
+
+**New packs** (e.g. after a migration): the database loads them only when empty, so start
+over the real mode with `GAME_DATA=real docker compose --profile warhammer down -v`.

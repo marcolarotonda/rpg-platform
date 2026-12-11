@@ -1,0 +1,5 @@
+# Line endings fixed whatever the platform of the clone (core.autocrlf on Windows):
+# shell scripts also run inside Linux containers and break with CRLF; .bat wants CRLF
+*.sh       text eol=lf
+*.command  text eol=lf
+*.bat      text eol=crlf

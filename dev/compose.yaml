@@ -1,0 +1,196 @@
+# Local development with Docker: PostgreSQL, the services and the frontend.
+# Production uses prod/compose.yaml. See README.md in this folder. From here (dev/):
+#
+#   ./start.sh warhammer [--real]                   all in one: clone, then start (or: lut)
+#
+#   ./setup.sh                                      clone the projects in .../projects/
+#   docker compose --profile warhammer up --build --watch   or: --profile lut
+#
+# Game data: GAME_DATA=mock (default) is the invented demo data the backends add by
+# themselves; GAME_DATA=real loads the real data packs found in GAME_DATA_DIR (default ./data)
+# through the game-data-<game> service. Each mode has its own database volume
+# (rpg-platform_pgdata-mock / -real): switching keeps the data of both. Set them in .env
+# (see .env.example) or on the command line.
+#
+# Each service runs from the "base" stage of its Dockerfile (all dependencies and the
+# source code) in watch mode. --build rebuilds the images whose project changed (e.g.
+# after setup.sh pulled new commits). --watch syncs .../projects/*/src into the containers and
+# rebuilds an image when its package-lock.json changes. Ports are published on
+# localhost: the browser calls the services on localhost:3000-3003.
+
+# fixed name: without it Compose would name the project after this folder ("dev")
+# and create new containers and a new, empty database volume
+name: rpg-platform
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      # the volume of the mode in the service itself: switching mode recreates the container
+      - pgdata-${GAME_DATA:-mock}:/var/lib/postgresql/data
+      - ./create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+
+  auth-server:
+    build: { context: ../projects/auth-server, target: base }
+    # JWT keys, schema, roles and demo users when missing, then the server in watch mode
+    command: ["sh", "-c", "npm run db:init && exec npm run dev"]
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/authentication
+      API_PREFIX: /auth/v1
+      SERVER_PORT: 3000
+      FRONTEND_URL: http://localhost:4200
+      PATH_PRIVATE_KEY: certs/private.key
+      PATH_PUBLIC_KEY: certs/public.key
+      SEED_DEMO: "true"
+      # no emails locally: the demo users are already verified
+      RESEND_API_KEY: re_local_placeholder
+      RESEND_MAIL: noreply@example.com
+    ports: ["3000:3000"]
+    # restart: true = restarted when postgres is recreated (switching GAME_DATA): db:init runs again
+    depends_on:
+      postgres: { condition: service_healthy, restart: true }
+    # the other services download the JWT public key at startup
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/auth/v1/public-key').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      start_period: 2m
+    develop:
+      watch:
+        - { action: sync, path: ../projects/auth-server/src, target: /app/src }
+        # new migrations: the restart runs db:init, which applies them
+        - { action: sync+restart, path: ../projects/auth-server/drizzle, target: /app/drizzle }
+        - { action: rebuild, path: ../projects/auth-server/package-lock.json }
+
+  youtube-stream:
+    build: { context: ../projects/youtube-stream, target: base }
+    command: ["npm", "run", "dev"]
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/youtube_stream
+      API_PREFIX: /youtube_stream/v1
+      SERVER_PORT: 3002
+      FRONTEND_URL: http://localhost:4200
+      AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
+    ports: ["3002:3002"]
+    depends_on:
+      postgres: { condition: service_healthy, restart: true }
+      auth-server: { condition: service_healthy }
+    develop:
+      watch:
+        - { action: sync, path: ../projects/youtube-stream/src, target: /app/src }
+        - { action: rebuild, path: ../projects/youtube-stream/package-lock.json }
+
+  warhammer-be:
+    profiles: [warhammer]
+    build: { context: ../projects/warhammer-be, target: base }
+    # the invented demo data only with GAME_DATA=mock (real data: game-data-warhammer loads it)
+    command: ["sh", "-c", "SEED_DEMO=$$([ \"$$GAME_DATA\" = mock ] && echo true || echo false) npm run db:init && exec npm run dev"]
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/warhammer
+      GAME_DATA: ${GAME_DATA:-mock}
+      API_PREFIX: /warhammer/v1
+      SERVER_PORT: 3003
+      FRONTEND_URL: http://localhost:4200
+      AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
+    ports: ["3003:3003"]
+    depends_on:
+      postgres: { condition: service_healthy, restart: true }
+      auth-server: { condition: service_healthy }
+    # healthy once the migrations are applied and the server listens: game-data-warhammer waits for it
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3003/health/ready').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      start_period: 2m
+    develop:
+      watch:
+        - { action: sync, path: ../projects/warhammer-be/src, target: /app/src }
+        # new migrations: the restart runs db:init, which applies them
+        - { action: sync+restart, path: ../projects/warhammer-be/drizzle, target: /app/drizzle }
+        - { action: rebuild, path: ../projects/warhammer-be/package-lock.json }
+
+  lut-be:
+    profiles: [lut]
+    build: { context: ../projects/lut-be, target: base }
+    # the invented demo data only with GAME_DATA=mock (real data: game-data-lut loads it)
+    command: ["sh", "-c", "SEED_DEMO=$$([ \"$$GAME_DATA\" = mock ] && echo true || echo false) npm run db:init && exec npm run dev"]
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/lut
+      GAME_DATA: ${GAME_DATA:-mock}
+      API_PREFIX: /lut/v1
+      SERVER_PORT: 3001
+      FRONTEND_URL: http://localhost:4200
+      AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
+    ports: ["3001:3001"]
+    depends_on:
+      postgres: { condition: service_healthy, restart: true }
+      auth-server: { condition: service_healthy }
+    # healthy once the migrations are applied and the server listens: game-data-lut waits for it
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/').then(r => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      start_period: 2m
+    develop:
+      watch:
+        - { action: sync, path: ../projects/lut-be/src, target: /app/src }
+        # new migrations: the restart runs db:init, which applies them
+        - { action: sync+restart, path: ../projects/lut-be/drizzle, target: /app/drizzle }
+        - { action: rebuild, path: ../projects/lut-be/package-lock.json }
+
+  # one-off: with GAME_DATA=real loads the real data packs into the game database, the first
+  # time (an empty database); with mock it does nothing. The frontend starts only after it.
+  game-data-warhammer:
+    profiles: [warhammer]
+    image: postgres:17
+    command: ["bash", "/dev-scripts/load-game-data.sh", "warhammer"]
+    environment: &game-data-env
+      GAME_DATA: ${GAME_DATA:-mock}
+    volumes: &game-data-volumes
+      - ./load-game-data.sh:/dev-scripts/load-game-data.sh:ro
+      - ../game-data:/game-data:ro
+      - ${GAME_DATA_DIR:-./data}:/data:ro
+    depends_on:
+      warhammer-be: { condition: service_healthy }
+
+  game-data-lut:
+    profiles: [lut]
+    image: postgres:17
+    command: ["bash", "/dev-scripts/load-game-data.sh", "lut"]
+    environment: *game-data-env
+    volumes: *game-data-volumes
+    depends_on:
+      lut-be: { condition: service_healthy }
+
+  frontend-warhammer:
+    profiles: [warhammer]
+    build: { context: ../projects/campaign-manager, target: base }
+    command: ["npx", "ng", "serve", "--host", "0.0.0.0", "--configuration", "game-warhammer-dev"]
+    ports: ["4200:4200"]
+    depends_on:
+      game-data-warhammer: { condition: service_completed_successfully }
+    develop: &frontend-watch
+      watch:
+        - { action: sync, path: ../projects/campaign-manager/src, target: /app/src }
+        - { action: sync, path: ../projects/campaign-manager/public, target: /app/public }
+        - { action: rebuild, path: ../projects/campaign-manager/package-lock.json }
+
+  frontend-lut:
+    profiles: [lut]
+    build: { context: ../projects/campaign-manager, target: base }
+    command: ["npx", "ng", "serve", "--host", "0.0.0.0", "--configuration", "game-lut-dev"]
+    ports: ["4200:4200"]
+    depends_on:
+      game-data-lut: { condition: service_completed_successfully }
+    develop: *frontend-watch
+
+volumes:
+  # one database per GAME_DATA mode (rpg-platform_pgdata-mock / -real)
+  pgdata-mock:
+  pgdata-real:

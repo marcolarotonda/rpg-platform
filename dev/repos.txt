@@ -1,0 +1,6 @@
+# Projects cloned by setup.sh: <folder> <git url>
+auth-server      https://github.com/marcolarotonda/rpg-auth-server.git
+lut-be           https://github.com/marcolarotonda/rpg-lut-be.git
+warhammer-be     https://github.com/marcolarotonda/rpg-warhammer-fantasy-be.git
+youtube-stream   https://github.com/marcolarotonda/youtube-stream.git
+campaign-manager https://github.com/marcolarotonda/rpg-campaign-manager.git

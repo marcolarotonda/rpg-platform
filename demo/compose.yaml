@@ -1,0 +1,199 @@
+# Demo of the platform on a single computer: the production images from GHCR, no build.
+# Started by the launchers next to this file (start.sh, start.command, start.bat), which set:
+#   GAME       warhammer or lut (also the Compose profile: COMPOSE_PROFILES=$GAME)
+#   GAME_DATA  mock (invented data, from the seed in the images) or real (the data packs in ./data)
+# The image tags are pinned in .env (written by build-bundle.sh): the bundle always runs the
+# versions it was tested with. See README.md in this folder.
+#
+# Order at every start:
+#   postgres -> auth-init, <game>-init (one-shot: JWT keys, migrations, invented data)
+#            -> game-data (one-shot: real data packs, GAME_DATA=real only)
+#            -> the services -> proxy on http://localhost:${DEMO_PORT:-8080}
+# Each mode has its own database volume (pgdata-mock / pgdata-real): switching keeps both.
+
+name: rpg-demo
+
+# the images of the projects are built for x86-64 only: on ARM computers (Apple Silicon)
+# Docker runs them through emulation, slower
+x-node: &node
+  platform: linux/amd64
+  # tini as PID 1: forwards SIGTERM to node, so stopping is immediate
+  init: true
+
+x-healthcheck: &healthcheck
+  start_period: 2m
+  start_interval: 2s
+  interval: 30s
+  timeout: 5s
+  retries: 3
+
+services:
+  postgres:
+    image: postgres:17
+    # no port on the computer: reachable inside the Compose network only
+    environment:
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      # the volume of the mode in the service itself: switching mode recreates the container
+      - pgdata-${GAME_DATA:?set GAME_DATA (mock or real)}:/var/lib/postgresql/data
+      - ./scripts/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+    stop_grace_period: 30s
+
+  # ---- one-shot: run the init of the image (dist/src/db/init.js), then exit ----
+
+  # JWT keys (created in the jwt-keys volume the first time), migrations (also the account
+  # roles), the demo accounts on an empty database: in both modes, the real demo packs use them
+  auth-init:
+    <<: *node
+    image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-auth-server:${AUTH_SERVER_TAG:?set AUTH_SERVER_TAG in .env}
+    command: ["node", "dist/src/db/init.js"]
+    environment: &auth-env
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/authentication
+      PATH_PRIVATE_KEY: certs/private.key
+      PATH_PUBLIC_KEY: certs/public.key
+      SEED_DEMO: "true"
+    volumes: &auth-volumes
+      - jwt-keys:/app/certs
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # migrations; the invented rules and character on an empty database (GAME_DATA=mock only)
+  warhammer-init:
+    <<: *node
+    profiles: [warhammer]
+    image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-warhammer-be:${WARHAMMER_BE_TAG:?set WARHAMMER_BE_TAG in .env}
+    command: &game-init ["sh", "-c", "SEED_DEMO=$$([ \"$$GAME_DATA\" = mock ] && echo true || echo false) exec node dist/src/db/init.js"]
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/warhammer
+      GAME_DATA: ${GAME_DATA}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  lut-init:
+    <<: *node
+    profiles: [lut]
+    image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-lut-be:${LUT_BE_TAG:?set LUT_BE_TAG in .env}
+    command: *game-init
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/lut
+      GAME_DATA: ${GAME_DATA}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # GAME_DATA=real: loads the data packs of ./data into the empty game database (the rules,
+  # then the demo characters); already loaded or GAME_DATA=mock: nothing
+  game-data:
+    image: postgres:17
+    command: ["bash", "/scripts/load-game-data.sh", "${GAME:?set GAME (warhammer or lut)}"]
+    environment:
+      GAME_DATA: ${GAME_DATA}
+      DATA_HINT: the data folder of the demo
+    volumes:
+      - ./scripts:/scripts:ro
+      # the loader of the packs, at the path load-game-data.sh calls it with
+      - ./scripts/load.sh:/game-data/load.sh:ro
+      - ./data:/data:ro
+    depends_on:
+      warhammer-init: { condition: service_completed_successfully, required: false }
+      lut-init: { condition: service_completed_successfully, required: false }
+
+  # ---- services: as in production ----
+
+  auth-server:
+    <<: *node
+    image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-auth-server:${AUTH_SERVER_TAG}
+    environment:
+      <<: *auth-env
+      SERVER_PORT: 3000
+      API_PREFIX: /auth/v1
+      FRONTEND_URL: http://localhost:${DEMO_PORT:-8080}
+      # no emails in the demo: use the demo accounts (already verified)
+      RESEND_API_KEY: re_demo_placeholder
+      RESEND_MAIL: noreply@example.com
+    volumes: *auth-volumes
+    depends_on:
+      auth-init: { condition: service_completed_successfully }
+    # the other services download the JWT public key at startup
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/auth/v1/public-key').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+  youtube-stream:
+    <<: *node
+    image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-youtube-stream:${YOUTUBE_STREAM_TAG:?set YOUTUBE_STREAM_TAG in .env}
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/youtube_stream
+      SERVER_PORT: 3002
+      API_PREFIX: /youtube_stream/v1
+      AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
+      FRONTEND_URL: http://localhost:${DEMO_PORT:-8080}
+    depends_on:
+      auth-server: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/youtube_stream/v1/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+  warhammer-be:
+    <<: *node
+    profiles: [warhammer]
+    image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-warhammer-be:${WARHAMMER_BE_TAG}
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/warhammer
+      SERVER_PORT: 3003
+      API_PREFIX: /warhammer/v1
+      AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
+      FRONTEND_URL: http://localhost:${DEMO_PORT:-8080}
+    depends_on:
+      auth-server: { condition: service_healthy }
+      game-data: { condition: service_completed_successfully }
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/health/ready').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+
+  lut-be:
+    <<: *node
+    profiles: [lut]
+    image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-lut-be:${LUT_BE_TAG}
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/lut
+      SERVER_PORT: 3001
+      API_PREFIX: /lut/v1
+      AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
+      FRONTEND_URL: http://localhost:${DEMO_PORT:-8080}
+    depends_on:
+      auth-server: { condition: service_healthy }
+      game-data: { condition: service_completed_successfully }
+    # lut-be has no health route: any HTTP answer (401 without a token) means it is up
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/').then(r => process.exit(r.status < 500 ? 0 : 1), () => process.exit(1))"]
+
+  # static files of the game's build (Nginx inside the image)
+  frontend:
+    platform: linux/amd64
+    image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-frontend-${GAME}:${FRONTEND_TAG:?set FRONTEND_TAG in .env}
+    healthcheck:
+      <<: *healthcheck
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+
+  # the only port on the computer: the frontend and the APIs on one origin, as in production
+  proxy:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./scripts/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports: ["127.0.0.1:${DEMO_PORT:-8080}:80"]
+    depends_on:
+      frontend: { condition: service_healthy }
+      youtube-stream: { condition: service_healthy }
+      warhammer-be: { condition: service_healthy, required: false }
+      lut-be: { condition: service_healthy, required: false }
+
+volumes:
+  # one database per GAME_DATA mode
+  pgdata-mock:
+  pgdata-real:
+  # auth-server's JWT keys, created by auth-init
+  jwt-keys:

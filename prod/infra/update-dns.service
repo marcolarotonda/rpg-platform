@@ -1,0 +1,29 @@
+# Update the Route 53 record with the instance public IP at every boot.
+# Install: /etc/systemd/system/update-dns.service
+#   sudo systemctl daemon-reload && sudo systemctl enable update-dns
+[Unit]
+Description=Point the site's domain to this instance's public IP
+Wants=network-online.target
+After=network-online.target
+# certificate renewal needs the DNS to be correct
+Before=certbot.service
+# give up after 5 attempts in 5 minutes instead of retrying forever
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=oneshot
+# DOMAIN and HOSTED_ZONE_ID
+EnvironmentFile=/etc/update-dns.env
+ExecStart=/usr/local/bin/update-dns.sh
+# DNS is now correct: renew the certificate if due (no-op otherwise).
+# Avoids depending on certbot.timer, whose random delay can exceed a short session.
+# Leading "-": a failed renewal must not fail the unit and trigger Restart=, which would
+# hit Let's Encrypt's failed-validation rate limit. certbot.timer retries later anyway.
+ExecStartPost=-/usr/bin/certbot renew --quiet
+# IMDS or Route 53 can be briefly unreachable right after boot
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

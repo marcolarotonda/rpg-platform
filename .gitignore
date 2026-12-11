@@ -1,0 +1,16 @@
+# Projects cloned by dev/setup.sh (each one is its own repository)
+/projects/
+
+.env
+todo.txt
+
+# Production dumps and secrets (local copies, never committed)
+/dumps/
+
+# Real rule data (copyrighted): data packs live in the private rpg-game-data repository
+rpg-data-*.zip
+/dev/data/
+
+# Demo bundle: made by demo/build-bundle.sh, not run from the repository
+/demo/data/
+rpg-demo-*.zip

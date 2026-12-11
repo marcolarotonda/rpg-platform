@@ -1,0 +1,96 @@
+# Demo of the GDR platform
+
+Try the platform on your computer: Warhammer or L'Ultima Torcia, with a game master and a
+player account ready to use. You only need **Docker**; nothing else to install.
+
+## Before the first start
+
+Install [Docker Desktop](https://docs.docker.com/get-docker/) (Windows, macOS) or Docker
+Engine with the Compose plugin (Linux), and start it. The first start downloads the images
+(about 1 GB of disk): it takes a few minutes.
+
+## Start
+
+| System | How |
+|---|---|
+| Windows | double-click `start.bat` |
+| macOS | double-click `start.command` (the first time: right click → *Open*) |
+| Linux | `./start.sh` in a terminal, from this folder |
+
+It asks which game and which data, then opens **http://localhost:8080** in the browser.
+Log in with:
+
+| Account | Password | Role |
+|---|---|---|
+| `master@demo.local` | `demo-password` | game master |
+| `player@demo.local` | `demo-password` | player, with a character |
+
+From a terminal the questions can be skipped: `./start.sh warhammer`, `./start.sh lut --real`
+(Windows: `start.bat warhammer`).
+
+## Stop
+
+`stop.bat` (Windows), `stop.command` (macOS), `./stop.sh` (Linux). What you did stays: the next
+start finds it again. Starting another game, or the other data, stops the running one first.
+
+## The data
+
+- **Invented** (the default): rules, careers, spells and a character written for the demo.
+- **Real**: the real rules of the game, which are not public. If you received the files
+  (`rpg-data-<game>.zip`, `rpg-data-<game>-demo.zip`), copy them as they are into the `data`
+  folder next to this file, then choose the real data. They are loaded the first time.
+
+The two kinds of data are kept apart: switching between them loses nothing.
+
+## Problems
+
+- **Port 8080 already in use**: start with another port, e.g. `DEMO_PORT=8090 ./start.sh`
+  (Windows, in the command prompt: `set DEMO_PORT=8090` then `start.bat`).
+- **It doesn't start**: the script shows the end of the log. The whole log:
+  `docker compose logs` from this folder.
+- **Registration and password reset** send emails: not available in the demo, use the
+  accounts above.
+- **Start over from scratch** (deletes what you did, and the real data loaded): stop the
+  demo, then `docker volume rm rpg-demo_pgdata-mock rpg-demo_pgdata-real rpg-demo_jwt-keys`.
+- **Remove the demo**: stop it, delete the volumes as above, `docker image prune -a` for the
+  images, then this folder.
+
+## How it works
+
+For whoever maintains it (sources: `demo/` in the rpg-platform repository).
+
+The **production images** from GHCR, the same the server pulls, with the tags pinned in `.env`.
+Each backend image also contains the development init (`src/db/init.ts`, compiled to
+`dist/src/db/init.js`) with the invented seed (`src/db/demo/`): production never runs it, here
+a one-shot container per backend runs it before the server.
+
+| Service | What it does |
+|---|---|
+| `postgres` | one database volume per mode (`pgdata-mock`, `pgdata-real`), no port on the computer |
+| `auth-init` | `init.js` of auth-server: JWT keys in the `jwt-keys` volume (the first time), migrations, the demo accounts (both modes: the real demo packs use them) |
+| `<game>-init` | `init.js` of the game backend: migrations, the invented data (`GAME_DATA=mock` only) |
+| `game-data` | `GAME_DATA=real`: loads the packs of `data/` into the empty game database (`scripts/load-game-data.sh`, `scripts/load.sh`); otherwise nothing |
+| `auth-server`, `youtube-stream`, `<game>-be`, `frontend` | as in production |
+| `proxy` | Nginx on `127.0.0.1:8080`: the frontend and the APIs on one origin, like the Nginx of the production server (`scripts/nginx.conf`) |
+
+The launchers set `GAME` (also the Compose profile) and `GAME_DATA`, stop what is running and
+run `docker compose up --detach --wait`. At every start the inits apply only the new
+migrations and add nothing to a database that is not empty.
+
+The images run on x86-64; on ARM computers (Apple Silicon) Docker emulates them, slower.
+
+**Making the zip**, from `demo/` in the repository:
+
+```bash
+./build-bundle.sh <out-dir>        # writes <out-dir>/rpg-demo-<date>.zip
+```
+
+It takes `compose.yaml`, the launchers, `scripts/nginx.conf` and this file, and adds
+`scripts/load-game-data.sh` and `scripts/create-databases.sql` (from `dev/`),
+`scripts/load.sh` (from `game-data/`), the empty `data/` folder and `.env` with the image
+tags: by default the `sha-<commit>` tag of what is `latest` on GHCR when it runs, so a zip
+keeps running the versions it was made with. To pin others:
+`AUTH_SERVER_TAG=sha-<commit> ./build-bundle.sh <out-dir>` (likewise `YOUTUBE_STREAM_TAG`,
+`WARHAMMER_BE_TAG`, `LUT_BE_TAG`, `FRONTEND_TAG`). Needs docker with buildx, jq, zip. Make a
+new zip after a change of `demo/`, of the scripts it takes, or of the images that the demo
+should show; the real data is never in it.
