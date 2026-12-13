@@ -1,7 +1,9 @@
-# Starts the demo (Windows): what start.sh does on Linux and macOS. Double-click start.bat,
-# which runs this script, or: powershell -ExecutionPolicy Bypass -File start.ps1 [warhammer|lut] [--real]
+# Starts the demo (Windows): what start.sh does on Linux and macOS. Run by Windows\start.bat
+# (double-click, or: Windows\start.bat [warhammer|lut] [--real] in the command prompt).
 $ErrorActionPreference = 'Stop'
-Set-Location -LiteralPath $PSScriptRoot
+# the demo folder, where compose.yaml is
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location -LiteralPath $root
 
 $game = ''
 $gameData = 'mock'
@@ -9,7 +11,7 @@ foreach ($arg in $args) {
     switch ($arg) {
         { $_ -in 'warhammer', 'lut' } { $game = $arg }
         '--real' { $gameData = 'real' }
-        default { Write-Host 'usage: start.ps1 [warhammer|lut] [--real]'; exit 1 }
+        default { Write-Host 'usage: start.bat [warhammer|lut] [--real]'; exit 1 }
     }
 }
 if (-not $game) {
@@ -44,7 +46,7 @@ if ([int]$parts[0] -lt 2 -or ([int]$parts[0] -eq 2 -and [int]$parts[1] -lt 20)) 
 if ($gameData -eq 'real') {
     $zips = @(Get-ChildItem -Path data -Filter *.zip -ErrorAction SilentlyContinue)
     if (-not (Test-Path "data\$game\manifest") -and $zips.Count -eq 0) {
-        Write-Host "No real data in the data folder ($PSScriptRoot\data)."
+        Write-Host "No real data in the data folder ($root\data)."
         Write-Host "Copy there the files you received (rpg-data-$game.zip and rpg-data-$game-demo.zip),"
         Write-Host 'then start again. Or choose the invented data.'
         exit 1
@@ -75,5 +77,5 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host ''
 Write-Host "Ready: $url"
 Write-Host 'Accounts: master@demo.local (game master), player@demo.local (player); password demo-password'
-Write-Host 'Stop: stop.bat'
+Write-Host 'Stop: stop.bat in the Windows folder'
 Start-Process $url

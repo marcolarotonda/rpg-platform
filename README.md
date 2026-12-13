@@ -156,8 +156,8 @@ rpg-platform/
 │   ├── README.md             for whoever tries it (it goes in the zip) and how it works
 │   ├── build-bundle.sh       makes the zip
 │   ├── compose.yaml
-│   ├── start.*, stop.*       launchers: .sh (Linux), .command (macOS), .bat/.ps1 (Windows)
-│   └── scripts/nginx.conf    the proxy on localhost:8080
+│   ├── Windows/, macOS/, Linux/   the launchers of each system: start, stop
+│   └── scripts/              what the launchers run (start.sh, start.ps1, stop.sh), nginx.conf
 └── projects/                 created by dev/setup.sh, ignored by git
     ├── auth-server/
     ├── campaign-manager/

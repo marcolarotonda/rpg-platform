@@ -11,11 +11,13 @@ Engine with the Compose plugin (Linux), and start it. The first start downloads 
 
 ## Start
 
+Open the folder of your system:
+
 | System | How |
 |---|---|
-| Windows | double-click `start.bat` |
-| macOS | double-click `start.command` (the first time: right click → *Open*) |
-| Linux | `./start.sh` in a terminal, from this folder |
+| Windows | in the `Windows` folder, double-click `start.bat` |
+| macOS | in the `macOS` folder, double-click `start.command` (the first time: right click → *Open*) |
+| Linux | `Linux/start.sh` in a terminal |
 
 It asks which game and which data, then opens **http://localhost:8080** in the browser.
 Log in with:
@@ -25,29 +27,29 @@ Log in with:
 | `master@demo.local` | `demo-password` | game master |
 | `player@demo.local` | `demo-password` | player, with a character |
 
-From a terminal the questions can be skipped: `./start.sh warhammer`, `./start.sh lut --real`
-(Windows: `start.bat warhammer`).
+From a terminal the questions can be skipped: `Linux/start.sh warhammer`,
+`Linux/start.sh lut --real` (Windows: `Windows\start.bat warhammer`).
 
 ## Stop
 
-`stop.bat` (Windows), `stop.command` (macOS), `./stop.sh` (Linux). What you did stays: the next
-start finds it again. Starting another game, or the other data, stops the running one first.
+`stop.bat` (Windows), `stop.command` (macOS), `stop.sh` (Linux), in the folder of your system.
+What you did stays: the next start finds it again. Starting another game, or the other data, stops the running one first.
 
 ## The data
 
 - **Invented** (the default): rules, careers, spells and a character written for the demo.
 - **Real**: the real rules of the game, which are not public. If you received the files
   (`rpg-data-<game>.zip`, `rpg-data-<game>-demo.zip`), copy them as they are into the `data`
-  folder next to this file, then choose the real data. They are loaded the first time.
+  folder next to this file (not the one of your system), then choose the real data. They are loaded the first time.
 
 The two kinds of data are kept apart: switching between them loses nothing.
 
 ## Problems
 
-- **Port 8080 already in use**: start with another port, e.g. `DEMO_PORT=8090 ./start.sh`
-  (Windows, in the command prompt: `set DEMO_PORT=8090` then `start.bat`).
+- **Port 8080 already in use**: start with another port, e.g. `DEMO_PORT=8090 Linux/start.sh`
+  (Windows, in the command prompt: `set DEMO_PORT=8090` then `Windows\start.bat`).
 - **It doesn't start**: the script shows the end of the log. The whole log:
-  `docker compose logs` from this folder.
+  `docker compose logs` from this folder (the one with `compose.yaml`).
 - **Registration and password reset** send emails: not available in the demo, use the
   accounts above.
 - **Start over from scratch** (deletes what you did, and the real data loaded): stop the
@@ -73,8 +75,10 @@ a one-shot container per backend runs it before the server.
 | `auth-server`, `youtube-stream`, `<game>-be`, `frontend` | as in production |
 | `proxy` | Nginx on `127.0.0.1:8080`: the frontend and the APIs on one origin, like the Nginx of the production server (`scripts/nginx.conf`) |
 
-The launchers set `GAME` (also the Compose profile) and `GAME_DATA`, stop what is running and
-run `docker compose up --detach --wait`. At every start the inits apply only the new
+The launchers in `Windows/`, `macOS/`, `Linux/` only run `scripts/start.ps1` (Windows) or
+`scripts/start.sh` (macOS, Linux), and likewise for stop: the logic is in one place per shell.
+They set `GAME` (also the Compose profile) and `GAME_DATA`, stop what is running and run
+`docker compose up --detach --wait`. At every start the inits apply only the new
 migrations and add nothing to a database that is not empty.
 
 The images run on x86-64; on ARM computers (Apple Silicon) Docker emulates them, slower.
@@ -85,7 +89,7 @@ The images run on x86-64; on ARM computers (Apple Silicon) Docker emulates them,
 ./build-bundle.sh <out-dir>        # writes <out-dir>/rpg-demo-<date>.zip
 ```
 
-It takes `compose.yaml`, the launchers, `scripts/nginx.conf` and this file, and adds
+It takes `compose.yaml`, this file, the folders of the launchers and `scripts/`, and adds
 `scripts/load-game-data.sh` and `scripts/create-databases.sql` (from `dev/`),
 `scripts/load.sh` (from `game-data/`), the empty `data/` folder and `.env` with the image
 tags: by default the `sha-<commit>` tag of what is `latest` on GHCR when it runs, so a zip

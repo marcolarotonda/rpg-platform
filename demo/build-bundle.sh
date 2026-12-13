@@ -63,12 +63,12 @@ printf '  %-20s %s\n' auth-server "$AUTH_SERVER_TAG" youtube-stream "$YOUTUBE_ST
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 B="$TMP/rpg-demo"
-mkdir -p "$B/scripts" "$B/data"
+mkdir -p "$B/data"
 
-cp "$DEMO"/{compose.yaml,README.md,start.sh,stop.sh,start.command,stop.command,start.bat,stop.bat,start.ps1} "$B/"
-cp "$DEMO/scripts/nginx.conf" "$B/scripts/"
+# the launchers of each system, and scripts/ with what they run
+cp -R "$DEMO"/{compose.yaml,README.md,Windows,macOS,Linux,scripts} "$B/"
 cp "$ROOT/dev/load-game-data.sh" "$ROOT/dev/create-databases.sql" "$ROOT/game-data/load.sh" "$B/scripts/"
-chmod 755 "$B"/*.sh "$B"/*.command
+chmod 755 "$B"/Linux/*.sh "$B"/macOS/*.command "$B"/scripts/*.sh
 cat >"$B/.env" <<EOF
 # Versions of the images this demo runs (written by build-bundle.sh on $(date +%F))
 REGISTRY=$REGISTRY

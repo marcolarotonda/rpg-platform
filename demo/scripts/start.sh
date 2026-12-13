@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # Starts the demo (Linux, macOS): Docker downloads the images the first time, then everything
-# runs in the background on http://localhost:8080. Stop it with stop.sh.
+# runs in the background on http://localhost:8080. Run through the launchers Linux/start.sh and
+# macOS/start.command; stopped by Linux/stop.sh, macOS/stop.command.
 #
-# Usage: ./start.sh [warhammer|lut] [--real]
+# Usage: start.sh [warhammer|lut] [--real]
 #   no game     asks which game and which data
 #   --real      the real data: the files you received (rpg-data-<game>.zip,
-#               rpg-data-<game>-demo.zip) in the data folder next to this script
+#               rpg-data-<game>-demo.zip) in the data folder of the demo
 # Another game or mode replaces the running one; each mode keeps its own data.
 set -euo pipefail
-cd "$(dirname "$0")"
+# the demo folder, where compose.yaml is
+cd "$(dirname "$0")/.."
 
 usage() {
-    echo "usage: $0 [warhammer|lut] [--real]"
+    echo "usage: start.sh [warhammer|lut] [--real]"
     exit 1
 }
 
@@ -81,7 +83,7 @@ fi
 echo
 echo "Ready: $URL"
 echo "Accounts: master@demo.local (game master), player@demo.local (player); password demo-password"
-echo "Stop: ./stop.sh"
+echo "Stop: stop.sh in the Linux folder, stop.command in the macOS folder"
 if command -v xdg-open >/dev/null; then
     xdg-open "$URL" >/dev/null 2>&1 || true
 elif command -v open >/dev/null; then
