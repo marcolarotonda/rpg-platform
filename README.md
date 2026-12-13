@@ -20,7 +20,8 @@ to clone, set up, run and deploy all the projects.
   (Warhammer: characteristics, skills, talents, careers and career changes,
   weapons and armour, spells, blessings and miracles; computed values like
   wounds, fortune and resolve).
-- **Initiative tracker** for combat.
+- **Initiative tracker** for combat: the turn order is shared live with every player, through
+  Server-Sent Events from the game's backend.
 - **Dice roller** with the game's modifiers.
 - **Shared music**: a user with the music-control permission plays YouTube tracks and
   everyone hears the same track at the same position, kept in sync with Server-Sent Events.
@@ -46,8 +47,8 @@ flowchart LR
     end
 
     FE -- "login, tokens" --> AUTH
-    FE -- "REST" --> LUT
-    FE -- "REST" --> WH
+    FE -- "REST + SSE" --> LUT
+    FE -- "REST + SSE" --> WH
     FE -- "REST + SSE" --> YT
 
     LUT -. "public key at startup" .-> AUTH
@@ -76,56 +77,56 @@ flowchart LR
 |---|---|---|
 | [rpg-campaign-manager](https://github.com/marcolarotonda/rpg-campaign-manager) | Frontend | Angular 21 (signals, standalone components), Tailwind CSS 4, daisyUI |
 | [rpg-auth-server](https://github.com/marcolarotonda/rpg-auth-server) | Authentication and accounts | Fastify, Drizzle ORM, PostgreSQL, JWT RS256, Resend (email) |
-| [rpg-warhammer-fantasy-be](https://github.com/marcolarotonda/rpg-warhammer-fantasy-be) | Warhammer Fantasy Roleplay rules and characters | Fastify, Drizzle ORM, PostgreSQL |
-| [rpg-lut-be](https://github.com/marcolarotonda/rpg-lut-be) | L'Ultima Torcia rules and characters | Fastify, Drizzle ORM, PostgreSQL |
+| [rpg-warhammer-fantasy-be](https://github.com/marcolarotonda/rpg-warhammer-fantasy-be) | Warhammer Fantasy Roleplay rules, characters and initiative | Fastify, Drizzle ORM, PostgreSQL, Server-Sent Events |
+| [rpg-lut-be](https://github.com/marcolarotonda/rpg-lut-be) | L'Ultima Torcia rules, characters and initiative | Fastify, Drizzle ORM, PostgreSQL, Server-Sent Events |
 | [youtube-stream](https://github.com/marcolarotonda/youtube-stream) | Synchronized music playback | Fastify, Server-Sent Events |
 
 All the services are written in TypeScript and use TypeBox schemas for request
 validation, Vitest for unit and integration tests (against a real PostgreSQL),
 ESLint and Prettier.
 
-## Run it locally
+## Deploy
 
-Everything runs in Docker (prerequisites: Docker with Compose, git):
+The platform runs in three ways, for different people:
+
+| Mode | For whom | What it needs | Guide |
+|---|---|---|---|
+| **Demo** | anyone who wants to try the platform, no technical knowledge needed | Docker and the demo zip | [demo/README.md](demo/README.md) |
+| **Development** | whoever works on the code of the projects | Docker and git | [dev/README.md](dev/README.md) |
+| **Production** | the maintainer of the public site | the AWS server and its access | [prod/README.md](prod/README.md) |
+
+Demo and development both run on your computer and both offer invented or real data, but
+they are not the same thing: the demo runs the published production images as they are,
+the development environment builds the projects from their source code and reloads them
+at every change.
+
+The real rule data comes from the published rulebooks and is not distributed: by default
+demo and development use invented data; whoever has the data packs can use the real ones
+([game-data/README.md](game-data/README.md)).
+
+### Demo
+
+A zip with a launcher for Windows, macOS and Linux: no git, no build, nothing to install
+but Docker. It starts the production images and opens http://localhost:8080 with a game
+master and a player account ready to use; another launcher stops it or starts it over.
+The zip is made with `demo/build-bundle.sh`.
+
+### Development
 
 ```bash
 git clone https://github.com/marcolarotonda/rpg-platform.git
 cd rpg-platform/dev
-./start.sh warhammer            # or: lut
+./start.sh warhammer            # or: lut; --real for the real data
 ```
 
-Then open http://localhost:4200 and log in as `master@demo.local` or `player@demo.local`
-(password `demo-password`). The databases start with invented demo data: the real rule
-data from the rulebooks is not distributed. Whoever has its data packs puts them in
-`dev/data/` and starts with `./start.sh warhammer --real` (see
-[game-data/README.md](game-data/README.md)).
+It clones the projects into `projects/` (ignored by git), builds them and runs them in
+Docker in watch mode, on http://localhost:4200, with the same demo accounts.
 
-Details (watch mode, resetting the database, demo users and data) in
-[dev/README.md](dev/README.md).
+### Production
 
-**Just trying it, without git or a build**: the demo zip runs the production images with
-Docker only, through a launcher for Windows, macOS and Linux, on http://localhost:8080. It is
-made with `demo/build-bundle.sh`, see [demo/README.md](demo/README.md).
-
-## Deploy
-
-Production runs on a single AWS EC2 instance (t3.micro, Debian 13):
-
-- The CI of each project builds its production image and pushes it to GitHub
-  Container Registry on every push to `main` (tags `latest` and `sha-<commit>`).
-  `prod/deploy.sh` has the server pull and restart what changed (`prod/update.sh`); pinning a
-  `sha-<commit>` rolls a service back. The instance never builds (too little RAM). [`prod/compose.yaml`](prod/compose.yaml) runs PostgreSQL,
-  the services and the frontend, with the database files in a bind mount on the host.
-- Nginx stays on the host: it terminates HTTPS (Let's Encrypt) and proxies `/` to the
-  frontend container and `/auth`, `/lut`, `/warhammer` and `/youtube_stream` to the
-  services, all published on 127.0.0.1 only.
-- Each backend applies its database migrations at startup: the schema changes ship with
-  the code ([how to change the schema](dev/README.md#changing-the-database-schema),
-  [in production](prod/README.md#database-migrations)).
-- At every boot a systemd unit updates the Route 53 DNS record with the new public IP
-  and renews the certificate if needed (no Elastic IP to pay for while the instance is off).
-
-Setup, deploy, rollback and server operations in [prod/README.md](prod/README.md).
+A single AWS EC2 instance. The CI of each project publishes its production image on GitHub
+Container Registry; `prod/deploy.sh` has the server pull and restart what changed. Nginx on
+the host terminates HTTPS; each backend applies its database migrations at startup.
 
 ## Repository layout
 
