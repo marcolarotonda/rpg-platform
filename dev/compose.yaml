@@ -149,6 +149,9 @@ services:
   game-data-warhammer:
     profiles: [warhammer]
     image: postgres:17
+    # only for psql: a tmpfs where the image declares its data VOLUME, or every run would leave
+    # an empty anonymous volume behind
+    tmpfs: &no-data-volume /var/lib/postgresql/data
     command: ["bash", "/dev-scripts/load-game-data.sh", "warhammer"]
     environment: &game-data-env
       GAME_DATA: ${GAME_DATA:-mock}
@@ -162,6 +165,7 @@ services:
   game-data-lut:
     profiles: [lut]
     image: postgres:17
+    tmpfs: *no-data-volume
     command: ["bash", "/dev-scripts/load-game-data.sh", "lut"]
     environment: *game-data-env
     volumes: *game-data-volumes

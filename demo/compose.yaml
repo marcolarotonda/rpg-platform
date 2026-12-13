@@ -88,6 +88,9 @@ services:
   # then the demo characters); already loaded or GAME_DATA=mock: nothing
   game-data:
     image: postgres:17
+    # only for psql: a tmpfs where the image declares its data VOLUME, or every run would leave
+    # an empty anonymous volume behind
+    tmpfs: /var/lib/postgresql/data
     command: ["bash", "/scripts/load-game-data.sh", "${GAME:?set GAME (warhammer or lut)}"]
     environment:
       GAME_DATA: ${GAME_DATA}

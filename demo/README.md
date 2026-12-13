@@ -35,6 +35,15 @@ From a terminal the questions can be skipped: `Linux/start.sh warhammer`,
 `stop.bat` (Windows), `stop.command` (macOS), `stop.sh` (Linux), in the folder of your system.
 What you did stays: the next start finds it again. Starting another game, or the other data, stops the running one first.
 
+## Start over
+
+To delete what you did and go back to the initial data: `reset.bat` (Windows), `reset.command`
+(macOS), `reset.sh` (Linux), in the folder of your system. It asks what to reset (the invented data, the
+real data, or everything) and asks for confirmation; it stops the demo if running. The next
+start sets everything up again; the real data is loaded again from the `data` folder.
+From a terminal: `Linux/reset.sh mock`, `Linux/reset.sh real`, `Linux/reset.sh all` (add `--yes`
+to skip the confirmation; Windows: `Windows\reset.bat all`).
+
 ## The data
 
 - **Invented** (the default): rules, careers, spells and a character written for the demo.
@@ -52,9 +61,7 @@ The two kinds of data are kept apart: switching between them loses nothing.
   `docker compose logs` from this folder (the one with `compose.yaml`).
 - **Registration and password reset** send emails: not available in the demo, use the
   accounts above.
-- **Start over from scratch** (deletes what you did, and the real data loaded): stop the
-  demo, then `docker volume rm rpg-demo_pgdata-mock rpg-demo_pgdata-real rpg-demo_jwt-keys`.
-- **Remove the demo**: stop it, delete the volumes as above, `docker image prune -a` for the
+- **Remove the demo**: `reset` with *everything*, then `docker image prune -a` for the
   images, then this folder.
 
 ## How it works
@@ -76,7 +83,8 @@ a one-shot container per backend runs it before the server.
 | `proxy` | Nginx on `127.0.0.1:8080`: the frontend and the APIs on one origin, like the Nginx of the production server (`scripts/nginx.conf`) |
 
 The launchers in `Windows/`, `macOS/`, `Linux/` only run `scripts/start.ps1` (Windows) or
-`scripts/start.sh` (macOS, Linux), and likewise for stop: the logic is in one place per shell.
+`scripts/start.sh` (macOS, Linux), and likewise for stop and reset: the logic is in one place
+per shell.
 They set `GAME` (also the Compose profile) and `GAME_DATA`, stop what is running and run
 `docker compose up --detach --wait`. At every start the inits apply only the new
 migrations and add nothing to a database that is not empty.
