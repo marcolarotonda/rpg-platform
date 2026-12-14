@@ -41,7 +41,7 @@ cd "$(dirname "$0")"
 DIR=$(pwd)
 
 docker info >/dev/null 2>&1 || {
-    echo "docker not usable by $(id -un): see prod/README.md, 'Docker on the server'"
+    echo "docker not usable by $(id -un): see prod/infra/README.md, step 4 (Docker)"
     exit 1
 }
 

@@ -6,7 +6,8 @@ player account ready to use. You only need **Docker**; nothing else to install.
 ## Before the first start
 
 Install [Docker Desktop](https://docs.docker.com/get-docker/) (Windows, macOS) or Docker
-Engine with the Compose plugin (Linux), and start it. The first start downloads the images
+Engine with the Compose plugin (Linux), and start it. Docker Compose 2.20 or later is needed:
+the start checks it. The first start downloads the images
 (about 1 GB of disk): it takes a few minutes.
 
 ## Start
@@ -83,8 +84,9 @@ a one-shot container per backend runs it before the server.
 | `proxy` | Nginx on `127.0.0.1:8080`: the frontend and the APIs on one origin, like the Nginx of the production server (`scripts/nginx.conf`) |
 
 The launchers in `Windows/`, `macOS/`, `Linux/` only run `scripts/start.ps1` (Windows) or
-`scripts/start.sh` (macOS, Linux), and likewise for stop and reset: the logic is in one place
-per shell.
+`scripts/start.sh` (macOS, Linux), and likewise for reset (`reset.ps1`, `reset.sh`): the logic
+is in one place per shell. Stop is a single `docker compose down`: `scripts/stop.sh` on macOS
+and Linux, the commands written directly in `Windows/stop.bat` on Windows.
 They set `GAME` (also the Compose profile) and `GAME_DATA`, stop what is running and run
 `docker compose up --detach --wait`. At every start the inits apply only the new
 migrations and add nothing to a database that is not empty.

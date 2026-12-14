@@ -133,10 +133,6 @@ At every boot `update-dns.service`:
 
 Installation (IAM role `ec2-gdr`, `update-dns` unit, first certificate): [infra/README.md](infra/README.md).
 
-The server set up before 8 December 2026 has domain and zone written inside its
-`/usr/local/bin/update-dns.sh`: to install the current script there, create `/etc/update-dns.env`
-first ([step 5](infra/README.md#5-nginx-certbot-and-dns-update)).
-
 Useful checks on the server:
 
 ```bash

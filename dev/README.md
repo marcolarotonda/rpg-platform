@@ -152,9 +152,7 @@ the start stops with a message. Packs and loading: [game-data/README.md](../game
 
 **Switching** keeps the data of both modes: each has its own database volume
 (`rpg-platform_pgdata-mock`, `rpg-platform_pgdata-real`), with all the databases (auth too).
-`down -v` deletes only the volume of the current mode. The volume of the old single-mode
-setup, `rpg-platform_pgdata`, is no longer used: delete it with
-`docker volume rm rpg-platform_pgdata`.
+`down -v` deletes only the volume of the current mode.
 
 **New packs** (e.g. after a migration): the database loads them only when empty, so start
 over the real mode with `GAME_DATA=real docker compose --profile warhammer down -v`.

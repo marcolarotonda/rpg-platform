@@ -17,8 +17,9 @@ These two scripts make and load the packs; they contain no data.
 | [`export.sh`](export.sh) | reads a database and writes the rules pack of a game |
 | [`load.sh`](load.sh) | loads a pack (rules or demo) into an empty installation |
 
-Both need `psql` on the PC (package `postgresql-client`); `export.sh` also `python3` and
-`tsort`, and the project of the game cloned in `../projects/` (`dev/setup.sh`).
+Both need `psql` on the PC (package `postgresql-client`); `load.sh` also `unzip` to load a
+zip; `export.sh` also `python3` and `tsort`, and the project of the game cloned in
+`../projects/` (`dev/setup.sh`).
 
 ## What a rules pack contains
 

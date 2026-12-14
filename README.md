@@ -67,6 +67,9 @@ flowchart LR
 - Each game has **its own backend and database**. The frontend is built for one game
   at a time, by swapping the game-specific components at build time
   (Angular `fileReplacements`).
+- youtube-stream already connects to its own database, `youtube_stream`, but its schema is
+  still empty: it is there for features to come (e.g. the history of the searches, to make the
+  next ones easier). For now the playback state lives in memory.
 - Account roles (`user`, `admin`, `youtube-stream-control`) live in the auth database
   and travel inside the token. Game roles (`player`, `master`) live in each game's
   database.
@@ -79,7 +82,7 @@ flowchart LR
 | [rpg-auth-server](https://github.com/marcolarotonda/rpg-auth-server) | Authentication and accounts | Fastify, Drizzle ORM, PostgreSQL, JWT RS256, Resend (email) |
 | [rpg-warhammer-fantasy-be](https://github.com/marcolarotonda/rpg-warhammer-fantasy-be) | Warhammer Fantasy Roleplay rules, characters and initiative | Fastify, Drizzle ORM, PostgreSQL, Server-Sent Events |
 | [rpg-lut-be](https://github.com/marcolarotonda/rpg-lut-be) | L'Ultima Torcia rules, characters and initiative | Fastify, Drizzle ORM, PostgreSQL, Server-Sent Events |
-| [youtube-stream](https://github.com/marcolarotonda/youtube-stream) | Synchronized music playback | Fastify, Server-Sent Events |
+| [youtube-stream](https://github.com/marcolarotonda/youtube-stream) | Synchronized music playback | Fastify, Server-Sent Events, Drizzle ORM, PostgreSQL (schema still empty) |
 
 All the services are written in TypeScript and use TypeBox schemas for request
 validation, Vitest for unit and integration tests (against a real PostgreSQL),
