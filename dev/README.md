@@ -46,6 +46,9 @@ If port 5432 is taken by a local PostgreSQL, choose another one for the containe
 `POSTGRES_PORT=5433 docker compose --profile warhammer up --build --watch`, or set it once in
 `.env` (copy [`.env.example`](.env.example): Compose reads it by itself).
 
+The ports of the services can be changed the same way: `AUTH_PORT` (3000), `LUT_PORT` (3001),
+`YOUTUBE_STREAM_PORT` (3002), `WARHAMMER_PORT` (3003). The app itself only needs port 4200.
+
 ## Changing the database schema
 
 The schema of each backend (auth-server, warhammer-be, lut-be) is defined by its Drizzle
@@ -100,7 +103,7 @@ Rules:
 | [`load-game-data.sh`](load-game-data.sh) | run by the `game-data-<game>` service: loads the real data packs with `GAME_DATA=real` |
 | [`setup.sh`](setup.sh) | clones the projects listed in `repos.txt` into `../projects/`, or updates them (`--no-pull` to skip the update) |
 | [`repos.txt`](repos.txt) | the projects and their git URLs |
-| [`.env.example`](.env.example) | optional settings (`GAME_DATA`, `GAME_DATA_DIR`, `POSTGRES_PORT`): copy to `.env` |
+| [`.env.example`](.env.example) | optional settings (`GAME_DATA`, `GAME_DATA_DIR`, the host ports): copy to `.env` |
 | `data/` | the real data packs, if you have them (ignored by git) |
 
 The Compose project is named `rpg-platform` (`name:` in `compose.yaml`): containers and

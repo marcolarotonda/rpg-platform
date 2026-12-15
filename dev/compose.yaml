@@ -16,7 +16,10 @@
 # source code) in watch mode. --build rebuilds the images whose project changed (e.g.
 # after setup.sh pulled new commits). --watch syncs .../projects/*/src into the containers and
 # rebuilds an image when its package-lock.json changes. Ports are published on
-# localhost: the browser calls the services on localhost:3000-3003.
+# localhost, but the browser only uses localhost:4200: ng serve proxies the API paths to the
+# services (.../projects/campaign-manager/proxy.conf.mjs), as Nginx does in production.
+# The other ports are for calling the services and the database directly: if one is taken,
+# change it in .env (see .env.example).
 
 # fixed name: without it Compose would name the project after this folder ("dev")
 # and create new containers and a new, empty database volume
@@ -54,7 +57,7 @@ services:
       # no emails locally: the demo users are already verified
       RESEND_API_KEY: re_local_placeholder
       RESEND_MAIL: noreply@example.com
-    ports: ["3000:3000"]
+    ports: ["${AUTH_PORT:-3000}:3000"]
     # restart: true = restarted when postgres is recreated (switching GAME_DATA): db:init runs again
     depends_on:
       postgres: { condition: service_healthy, restart: true }
@@ -79,7 +82,7 @@ services:
       SERVER_PORT: 3002
       FRONTEND_URL: http://localhost:4200
       AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
-    ports: ["3002:3002"]
+    ports: ["${YOUTUBE_STREAM_PORT:-3002}:3002"]
     depends_on:
       postgres: { condition: service_healthy, restart: true }
       auth-server: { condition: service_healthy }
@@ -100,7 +103,7 @@ services:
       SERVER_PORT: 3003
       FRONTEND_URL: http://localhost:4200
       AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
-    ports: ["3003:3003"]
+    ports: ["${WARHAMMER_PORT:-3003}:3003"]
     depends_on:
       postgres: { condition: service_healthy, restart: true }
       auth-server: { condition: service_healthy }
@@ -128,7 +131,7 @@ services:
       SERVER_PORT: 3001
       FRONTEND_URL: http://localhost:4200
       AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
-    ports: ["3001:3001"]
+    ports: ["${LUT_PORT:-3001}:3001"]
     depends_on:
       postgres: { condition: service_healthy, restart: true }
       auth-server: { condition: service_healthy }
@@ -176,6 +179,11 @@ services:
     profiles: [warhammer]
     build: { context: ../projects/campaign-manager, target: base }
     command: ["npx", "ng", "serve", "--host", "0.0.0.0", "--configuration", "game-warhammer-dev"]
+    # where ng serve proxies the API paths (proxy.conf.mjs)
+    environment:
+      AUTH_URL: http://auth-server:3000
+      YOUTUBE_STREAM_URL: http://youtube-stream:3002
+      WARHAMMER_URL: http://warhammer-be:3003
     ports: ["4200:4200"]
     depends_on:
       game-data-warhammer: { condition: service_completed_successfully }
@@ -189,6 +197,10 @@ services:
     profiles: [lut]
     build: { context: ../projects/campaign-manager, target: base }
     command: ["npx", "ng", "serve", "--host", "0.0.0.0", "--configuration", "game-lut-dev"]
+    environment:
+      AUTH_URL: http://auth-server:3000
+      YOUTUBE_STREAM_URL: http://youtube-stream:3002
+      LUT_URL: http://lut-be:3001
     ports: ["4200:4200"]
     depends_on:
       game-data-lut: { condition: service_completed_successfully }
