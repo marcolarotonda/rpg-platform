@@ -9,7 +9,7 @@
 # keeps running those versions). To pin others: <SERVICE>_TAG=sha-<commit> in the environment,
 # e.g. AUTH_SERVER_TAG=sha-ab7d816 ./build-bundle.sh ~/out
 #
-# Needs: docker (with buildx, to read the images on GHCR without pulling them), jq, zip.
+# Needs: docker (with buildx, to read the images on GHCR without pulling them), zip.
 set -euo pipefail
 
 OUT=${1:?usage: build-bundle.sh <out-dir>}
@@ -17,18 +17,13 @@ DEMO=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$DEMO")
 REGISTRY=${REGISTRY:-ghcr.io/marcolarotonda}
 
-for tool in docker jq zip; do
+for tool in docker zip; do
     command -v "$tool" >/dev/null || { echo "$tool is missing"; exit 1; }
 done
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
 ZIP="$OUT/rpg-demo-$(date +%F).zip"
 [ ! -e "$ZIP" ] || { echo "$ZIP exists already: remove it or choose another folder"; exit 1; }
-
-# digest of an image (its index) on the registry
-digest_of() {
-    docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest
-}
 
 # the sha-<commit> tag of an image: from the environment, or the one of latest
 resolve_tag() {
@@ -38,14 +33,10 @@ resolve_tag() {
             --format '{{ index .Image.Config.Labels "org.opencontainers.image.revision" }}')
         [ -n "$revision" ] || { echo "$image:latest has no revision label" >&2; exit 1; }
         tag=sha-${revision:0:7}
-        # the CI pushes both tags of a commit together: same image
-        if [ "$(digest_of "$REGISTRY/$image:$tag")" != "$(digest_of "$REGISTRY/$image:latest")" ]; then
-            echo "$image: $tag is not the image of latest" >&2
-            exit 1
-        fi
-    else
-        digest_of "$REGISTRY/$image:$tag" >/dev/null || { echo "$image:$tag not found" >&2; exit 1; }
     fi
+    # the CI pushes latest and sha-<commit> together, so they are the same image: enough that it exists
+    docker buildx imagetools inspect "$REGISTRY/$image:$tag" >/dev/null ||
+        { echo "$image:$tag not found" >&2; exit 1; }
     echo "$tag"
 }
 

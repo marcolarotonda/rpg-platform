@@ -105,6 +105,6 @@ It takes `compose.yaml`, this file, the folders of the launchers and `scripts/`,
 tags: by default the `sha-<commit>` tag of what is `latest` on GHCR when it runs, so a zip
 keeps running the versions it was made with. To pin others:
 `AUTH_SERVER_TAG=sha-<commit> ./build-bundle.sh <out-dir>` (likewise `YOUTUBE_STREAM_TAG`,
-`WARHAMMER_BE_TAG`, `LUT_BE_TAG`, `FRONTEND_TAG`). Needs docker with buildx, jq, zip. Make a
+`WARHAMMER_BE_TAG`, `LUT_BE_TAG`, `FRONTEND_TAG`). Needs docker with buildx, zip. Make a
 new zip after a change of `demo/`, of the scripts it takes, or of the images that the demo
 should show; the real data is never in it.
