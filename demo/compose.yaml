@@ -1,5 +1,5 @@
 # Demo of the platform on a single computer: the production images from GHCR, no build.
-# Started by the launchers in Windows/, macOS/, Linux/ (through scripts/start.sh, scripts/start.ps1),
+# Started by the launchers in windows/, macos/, linux/ (through scripts/start.sh, scripts/start.ps1),
 # which set:
 #   GAME       warhammer or lut (also the Compose profile: COMPOSE_PROFILES=$GAME)
 #   GAME_DATA  mock (invented data, from the seed in the images) or real (the data packs in ./data)

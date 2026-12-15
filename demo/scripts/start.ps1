@@ -1,5 +1,5 @@
-# Starts the demo (Windows): what start.sh does on Linux and macOS. Run by Windows\start.bat
-# (double-click, or: Windows\start.bat [warhammer|lut] [--real] in the command prompt).
+# Starts the demo (Windows): what start.sh does on Linux and macOS. Run by windows\start.bat
+# (double-click, or: windows\start.bat [warhammer|lut] [--real] in the command prompt).
 $ErrorActionPreference = 'Stop'
 # the demo folder, where compose.yaml is
 $root = Split-Path -Parent $PSScriptRoot
@@ -77,5 +77,5 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host ''
 Write-Host "Ready: $url"
 Write-Host 'Accounts: master@demo.local (game master), player@demo.local (player); password demo-password'
-Write-Host 'Stop: stop.bat in the Windows folder'
+Write-Host 'Stop: stop.bat in the windows folder'
 Start-Process $url

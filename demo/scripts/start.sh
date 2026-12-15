@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts the demo (Linux, macOS): Docker downloads the images the first time, then everything
-# runs in the background on http://localhost:8080. Run through the launchers Linux/start.sh and
-# macOS/start.command; stopped by Linux/stop.sh, macOS/stop.command.
+# runs in the background on http://localhost:8080. Run through the launchers linux/start.sh and
+# macos/start.command; stopped by linux/stop.sh, macos/stop.command.
 #
 # Usage: start.sh [warhammer|lut] [--real]
 #   no game     asks which game and which data
@@ -83,7 +83,7 @@ fi
 echo
 echo "Ready: $URL"
 echo "Accounts: master@demo.local (game master), player@demo.local (player); password demo-password"
-echo "Stop: stop.sh in the Linux folder, stop.command in the macOS folder"
+echo "Stop: stop.sh in the linux folder, stop.command in the macos folder"
 if command -v xdg-open >/dev/null; then
     xdg-open "$URL" >/dev/null 2>&1 || true
 elif command -v open >/dev/null; then

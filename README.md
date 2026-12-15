@@ -160,7 +160,7 @@ rpg-platform/
 │   ├── README.md             for whoever tries it (it goes in the zip) and how it works
 │   ├── build-bundle.sh       makes the zip
 │   ├── compose.yaml
-│   ├── Windows/, macOS/, Linux/   the launchers of each system: start, stop, reset
+│   ├── windows/, macos/, linux/   the launchers of each system: start, stop, reset
 │   └── scripts/              what the launchers run (start, stop, reset: .sh and .ps1), nginx.conf
 └── projects/                 created by dev/setup.sh, ignored by git
     ├── auth-server/

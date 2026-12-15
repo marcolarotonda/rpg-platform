@@ -16,9 +16,9 @@ Open the folder of your system:
 
 | System | How |
 |---|---|
-| Windows | in the `Windows` folder, double-click `start.bat` |
-| macOS | in the `macOS` folder, double-click `start.command` (the first time: right click → *Open*) |
-| Linux | `Linux/start.sh` in a terminal |
+| Windows | in the `windows` folder, double-click `start.bat` |
+| macOS | in the `macos` folder, double-click `start.command` (the first time: right click → *Open*) |
+| Linux | `linux/start.sh` in a terminal |
 
 It asks which game and which data, then opens **http://localhost:8080** in the browser.
 Log in with:
@@ -28,8 +28,8 @@ Log in with:
 | `master@demo.local` | `demo-password` | game master |
 | `player@demo.local` | `demo-password` | player, with a character |
 
-From a terminal the questions can be skipped: `Linux/start.sh warhammer`,
-`Linux/start.sh lut --real` (Windows: `Windows\start.bat warhammer`).
+From a terminal the questions can be skipped: `linux/start.sh warhammer`,
+`linux/start.sh lut --real` (Windows: `windows\start.bat warhammer`).
 
 ## Stop
 
@@ -42,8 +42,8 @@ To delete what you did and go back to the initial data: `reset.bat` (Windows), `
 (macOS), `reset.sh` (Linux), in the folder of your system. It asks what to reset (the invented data, the
 real data, or everything) and asks for confirmation; it stops the demo if running. The next
 start sets everything up again; the real data is loaded again from the `data` folder.
-From a terminal: `Linux/reset.sh mock`, `Linux/reset.sh real`, `Linux/reset.sh all` (add `--yes`
-to skip the confirmation; Windows: `Windows\reset.bat all`).
+From a terminal: `linux/reset.sh mock`, `linux/reset.sh real`, `linux/reset.sh all` (add `--yes`
+to skip the confirmation; Windows: `windows\reset.bat all`).
 
 ## The data
 
@@ -56,8 +56,8 @@ The two kinds of data are kept apart: switching between them loses nothing.
 
 ## Problems
 
-- **Port 8080 already in use**: start with another port, e.g. `DEMO_PORT=8090 Linux/start.sh`
-  (Windows, in the command prompt: `set DEMO_PORT=8090` then `Windows\start.bat`).
+- **Port 8080 already in use**: start with another port, e.g. `DEMO_PORT=8090 linux/start.sh`
+  (Windows, in the command prompt: `set DEMO_PORT=8090` then `windows\start.bat`).
 - **It doesn't start**: the script shows the end of the log. The whole log:
   `docker compose logs` from this folder (the one with `compose.yaml`).
 - **Registration and password reset** send emails: not available in the demo, use the
@@ -83,10 +83,10 @@ a one-shot container per backend runs it before the server.
 | `auth-server`, `youtube-stream`, `<game>-be`, `frontend` | as in production |
 | `proxy` | Nginx on `127.0.0.1:8080`: the frontend and the APIs on one origin, like the Nginx of the production server (`scripts/nginx.conf`) |
 
-The launchers in `Windows/`, `macOS/`, `Linux/` only run `scripts/start.ps1` (Windows) or
+The launchers in `windows/`, `macos/`, `linux/` only run `scripts/start.ps1` (Windows) or
 `scripts/start.sh` (macOS, Linux), and likewise for reset (`reset.ps1`, `reset.sh`): the logic
 is in one place per shell. Stop is a single `docker compose down`: `scripts/stop.sh` on macOS
-and Linux, the commands written directly in `Windows/stop.bat` on Windows.
+and Linux, the commands written directly in `windows/stop.bat` on Windows.
 They set `GAME` (also the Compose profile) and `GAME_DATA`, stop what is running and run
 `docker compose up --detach --wait`. At every start the inits apply only the new
 migrations and add nothing to a database that is not empty.

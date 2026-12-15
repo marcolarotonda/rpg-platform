@@ -66,9 +66,9 @@ B="$TMP/rpg-demo"
 mkdir -p "$B/data"
 
 # the launchers of each system, and scripts/ with what they run
-cp -R "$DEMO"/{compose.yaml,README.md,Windows,macOS,Linux,scripts} "$B/"
+cp -R "$DEMO"/{compose.yaml,README.md,windows,macos,linux,scripts} "$B/"
 cp "$ROOT/dev/load-game-data.sh" "$ROOT/dev/create-databases.sql" "$ROOT/game-data/load.sh" "$B/scripts/"
-chmod 755 "$B"/Linux/*.sh "$B"/macOS/*.command "$B"/scripts/*.sh
+chmod 755 "$B"/linux/*.sh "$B"/macos/*.command "$B"/scripts/*.sh
 cat >"$B/.env" <<EOF
 # Versions of the images this demo runs (written by build-bundle.sh on $(date +%F))
 REGISTRY=$REGISTRY

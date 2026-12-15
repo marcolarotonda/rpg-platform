@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Starts the demo over from scratch (Linux, macOS), through the launchers Linux/reset.sh and
-# macOS/reset.command: stops it and deletes its saved data, so
+# Starts the demo over from scratch (Linux, macOS), through the launchers linux/reset.sh and
+# macos/reset.command: stops it and deletes its saved data, so
 # the next start sets it up again (the invented data recreated, the real data reloaded from
 # the data folder). The images stay: nothing to download again.
 #

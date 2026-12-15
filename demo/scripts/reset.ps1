@@ -1,5 +1,5 @@
 # Starts the demo over from scratch (Windows): what reset.sh does on Linux and macOS. Run by
-# Windows\reset.bat (double-click, or: Windows\reset.bat [mock|real|all] [--yes] in the command prompt).
+# windows\reset.bat (double-click, or: windows\reset.bat [mock|real|all] [--yes] in the command prompt).
 $ErrorActionPreference = 'Stop'
 # the demo folder, where compose.yaml is
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
