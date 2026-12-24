@@ -60,7 +60,7 @@ fi
 # checks before starting anything
 grep -q '^POSTGRES_PASSWORD=.' .env || { echo "set POSTGRES_PASSWORD in $DIR/.env"; exit 1; }
 if ! sudo test -f "$PGDATA_DIR/PG_VERSION"; then
-    # new installation: postgres initializes the folder and runs create-databases.sh, which
+    # new installation: postgres initializes the folder and runs create-db-user.sh, which
     # needs the password of the gdr user (the same one as in env/*.env DATABASE_URL)
     grep -q '^GDR_DB_PASSWORD=.' .env || { echo "$PGDATA_DIR is empty (new installation): set GDR_DB_PASSWORD in $DIR/.env"; exit 1; }
     echo "$PGDATA_DIR is empty: new installation, the databases will be created"

@@ -8,7 +8,8 @@
 #                     COMPOSE_PROFILES written by update.sh; optional <SERVICE>_TAG (rollback)
 #   env/<service>.env production settings of each service (DATABASE_URL, RESEND_API_KEY...)
 #   certs/            JWT keys of auth-server
-# create-databases.sh, copied by the deploy: run by postgres on an empty data folder only.
+# create-db-user.sh, create-databases.sh (from ../postgres/), copied by the deploy: run by
+# postgres on an empty data folder only, in this order.
 # Database files: /srv/gdr/pgdata (bind mount: `docker compose down -v` does not delete it).
 #
 # Images are built and pushed to GHCR by the CI of each project (push to main):
@@ -42,11 +43,14 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      # read by create-databases.sh, on an empty data folder only (new installation)
+      # read by create-db-user.sh, on an empty data folder only (new installation): the
+      # password of gdr, the user that owns the databases and the services connect with
       GDR_DB_PASSWORD: ${GDR_DB_PASSWORD:-}
     volumes:
       - /srv/gdr/pgdata:/var/lib/postgresql/data
-      - ./create-databases.sh:/docker-entrypoint-initdb.d/create-databases.sh:ro
+      # run in alphabetical order: the user first, then the databases it owns
+      - ./create-db-user.sh:/docker-entrypoint-initdb.d/01-create-db-user.sh:ro
+      - ./create-databases.sh:/docker-entrypoint-initdb.d/02-create-databases.sh:ro
     # for psql/DBeaver through an SSH tunnel; 5433 so it doesn't clash with a host PostgreSQL
     ports: ["127.0.0.1:5433:5432"]
     healthcheck:

@@ -10,14 +10,15 @@ handed over as zips. Two kinds, per game:
 | rules | `<game>/` | the rules of the game | `export.sh`, from a database |
 | demo | `<game>-demo/` | the demo users and a character on the real rules | hand |
 
-These two scripts make and load the packs; they contain no data.
+These scripts make and load the packs; they contain no data.
 
 | Script | What it does |
 |---|---|
 | [`export.sh`](export.sh) | reads a database and writes the rules pack of a game |
 | [`load.sh`](load.sh) | loads a pack (rules or demo) into an empty installation |
+| [`load-game-data.sh`](load-game-data.sh) | runs `load.sh` inside a container, for the `game-data` services of [dev](../dev/compose.yaml) and of the [demo](../demo/compose.yaml) (copied into the zip): with `GAME_DATA=real` loads the rules and demo packs of `/data`, folders or zips, if not loaded yet |
 
-Both need `psql` on the PC (package `postgresql-client`); `load.sh` also `unzip` to load a
+`export.sh` and `load.sh` need `psql` on the PC (package `postgresql-client`); `load.sh` also `unzip` to load a
 zip; `export.sh` also `python3` and `tsort`, and the project of the game cloned in
 `../projects/` (`dev/setup.sh`).
 

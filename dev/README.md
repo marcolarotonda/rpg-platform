@@ -78,16 +78,28 @@ Rules:
 - **No down migrations**: undoing a change is a new migration that does the opposite.
 - **Renames**: drizzle-kit asks whether a column/table is renamed or new. A wrong answer
   generates a `DROP` and the data is lost: check the SQL.
-- **Generate when the branch is ready to merge.** The migrator runs only the migrations
-  newer than the last applied one (the `when` in `drizzle/meta/_journal.json`, set at
-  generation): a migration created on a branch before another one already deployed would
-  be skipped. If two branches both add one, regenerate the second after merging the first.
+- **Generate when the branch is ready to merge.** Each migration gets a timestamp when it is
+  generated (`when` in `drizzle/meta/_journal.json`). The migrator doesn't check which
+  migrations a database has run: it runs only those newer than the last one applied. So a
+  migration generated earlier but deployed later is skipped, with no error:
+
+  ```
+  Dec 1  branch A: generate 0005_add_inventory    (when = Dec 1)
+  Dec 3  branch B: generate 0005_add_notes        (when = Dec 3)
+  Dec 4  B merged and deployed: last applied = Dec 3
+  Dec 6  A merged and deployed: Dec 1 is older than Dec 3 → add_inventory is skipped,
+         the backend starts, the inventory table doesn't exist
+  ```
+
+  While working on a branch change the models freely; run `generate` once, right before the
+  merge. If two branches both add a migration, after merging the first one, in the second:
+  delete its migration (the `.sql` file, its snapshot in `drizzle/meta/` and its entry in
+  `_journal.json`), merge `main`, run `generate` again. The new migration is newer and starts
+  from the schema with the first branch's changes (no conflicts in `_journal.json` and in the
+  snapshots either).
 - **What the models can't express** (triggers, functions, data fixes):
   `npm run db:generate -- --custom --name <name>` creates an empty migration to write by
   hand (e.g. warhammer-be's `0001_group_specialization_triggers.sql`).
-- **Constraint names**: in production many constraints of auth and warhammer have different
-  names from the models. A generated migration that drops or alters one of them fails there
-  (nothing is changed, the server doesn't start): rename it in the SQL before committing.
 - **New table**: add it to the `TRUNCATE` of the integration tests, or its rows leak from a
   test to the next.
 - **Never `drizzle-kit push`** against a database that uses migrations: it changes the
@@ -99,8 +111,6 @@ Rules:
 |---|---|
 | [`start.sh`](start.sh) | one command: clones the projects the first time, then starts a game with invented or real data |
 | [`compose.yaml`](compose.yaml) | PostgreSQL, the services and the frontend in watch mode |
-| [`create-databases.sql`](create-databases.sql) | creates the four databases the first time the postgres volume is created |
-| [`load-game-data.sh`](load-game-data.sh) | run by the `game-data-<game>` service: loads the real data packs with `GAME_DATA=real` |
 | [`setup.sh`](setup.sh) | clones the projects listed in `repos.txt` into `../projects/`, or updates them (`--no-pull` to skip the update) |
 | [`repos.txt`](repos.txt) | the projects and their git URLs |
 | [`.env.example`](.env.example) | optional settings (`GAME_DATA`, `GAME_DATA_DIR`, the host ports): copy to `.env` |

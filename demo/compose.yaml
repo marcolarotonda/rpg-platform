@@ -34,10 +34,16 @@ services:
     # no port on the computer: reachable inside the Compose network only
     environment:
       POSTGRES_PASSWORD: postgres
+      # the gdr user the services connect with, as in production (create-db-user.sh).
+      # GDR_DB_PASSWORD is read on an empty volume only: changing it later needs a new volume
+      GDR_DB_PASSWORD: ${GDR_DB_PASSWORD:-gdr}
     volumes:
       # the volume of the mode in the service itself: switching mode recreates the container
       - pgdata-${GAME_DATA:?set GAME_DATA (mock or real)}:/var/lib/postgresql/data
-      - ./scripts/create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
+      # copied from postgres/ by build-bundle.sh; run on an empty volume only, in alphabetical
+      # order: the user, then the databases it owns
+      - ./scripts/create-db-user.sh:/docker-entrypoint-initdb.d/01-create-db-user.sh:ro
+      - ./scripts/create-databases.sh:/docker-entrypoint-initdb.d/02-create-databases.sh:ro
     healthcheck:
       <<: *healthcheck
       test: ["CMD", "pg_isready", "-U", "postgres"]
@@ -52,7 +58,7 @@ services:
     image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-auth-server:${AUTH_SERVER_TAG:?set AUTH_SERVER_TAG in .env}
     command: ["node", "dist/src/db/init.js"]
     environment: &auth-env
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/authentication
+      DATABASE_URL: postgres://gdr:${GDR_DB_PASSWORD:-gdr}@postgres:5432/authentication
       PATH_PRIVATE_KEY: certs/private.key
       PATH_PUBLIC_KEY: certs/public.key
       SEED_DEMO: "true"
@@ -68,7 +74,7 @@ services:
     image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-warhammer-be:${WARHAMMER_BE_TAG:?set WARHAMMER_BE_TAG in .env}
     command: &game-init ["sh", "-c", "SEED_DEMO=$$([ \"$$GAME_DATA\" = mock ] && echo true || echo false) exec node dist/src/db/init.js"]
     environment:
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/warhammer
+      DATABASE_URL: postgres://gdr:${GDR_DB_PASSWORD:-gdr}@postgres:5432/warhammer
       GAME_DATA: ${GAME_DATA}
     depends_on:
       postgres: { condition: service_healthy }
@@ -79,7 +85,7 @@ services:
     image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-lut-be:${LUT_BE_TAG:?set LUT_BE_TAG in .env}
     command: *game-init
     environment:
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/lut
+      DATABASE_URL: postgres://gdr:${GDR_DB_PASSWORD:-gdr}@postgres:5432/lut
       GAME_DATA: ${GAME_DATA}
     depends_on:
       postgres: { condition: service_healthy }
@@ -94,8 +100,10 @@ services:
     command: ["bash", "/scripts/load-game-data.sh", "${GAME:?set GAME (warhammer or lut)}"]
     environment:
       GAME_DATA: ${GAME_DATA}
+      GDR_DB_PASSWORD: ${GDR_DB_PASSWORD:-gdr}
       DATA_HINT: the data folder of the demo
     volumes:
+      # load-game-data.sh, copied from game-data/ by build-bundle.sh
       - ./scripts:/scripts:ro
       # the loader of the packs, at the path load-game-data.sh calls it with
       - ./scripts/load.sh:/game-data/load.sh:ro
@@ -129,7 +137,7 @@ services:
     <<: *node
     image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-youtube-stream:${YOUTUBE_STREAM_TAG:?set YOUTUBE_STREAM_TAG in .env}
     environment:
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/youtube_stream
+      DATABASE_URL: postgres://gdr:${GDR_DB_PASSWORD:-gdr}@postgres:5432/youtube_stream
       SERVER_PORT: 3002
       API_PREFIX: /youtube_stream/v1
       AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
@@ -145,7 +153,7 @@ services:
     profiles: [warhammer]
     image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-warhammer-be:${WARHAMMER_BE_TAG}
     environment:
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/warhammer
+      DATABASE_URL: postgres://gdr:${GDR_DB_PASSWORD:-gdr}@postgres:5432/warhammer
       SERVER_PORT: 3003
       API_PREFIX: /warhammer/v1
       AUTH_SERVICE_URL: http://auth-server:3000/auth/v1
@@ -162,7 +170,7 @@ services:
     profiles: [lut]
     image: ${REGISTRY:-ghcr.io/marcolarotonda}/rpg-lut-be:${LUT_BE_TAG}
     environment:
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/lut
+      DATABASE_URL: postgres://gdr:${GDR_DB_PASSWORD:-gdr}@postgres:5432/lut
       SERVER_PORT: 3001
       API_PREFIX: /lut/v1
       AUTH_SERVICE_URL: http://auth-server:3000/auth/v1

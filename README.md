@@ -85,8 +85,9 @@ flowchart LR
 | [youtube-stream](https://github.com/marcolarotonda/youtube-stream) | Synchronized music playback | Fastify, Server-Sent Events, Drizzle ORM, PostgreSQL (schema still empty) |
 
 All the services are written in TypeScript and use TypeBox schemas for request
-validation, Vitest for unit and integration tests (against a real PostgreSQL),
-ESLint and Prettier.
+validation, Vitest for unit and integration tests, ESLint and Prettier. The integration
+tests run against a real PostgreSQL, started in a container by
+[Testcontainers](https://testcontainers.com/): they need Docker running.
 
 ## Deploy
 
@@ -140,8 +141,6 @@ rpg-platform/
 │   ├── README.md
 │   ├── start.sh              one command: clone, then start a game (invented or real data)
 │   ├── compose.yaml
-│   ├── create-databases.sql  database creation for the local postgres container
-│   ├── load-game-data.sh     loads the real data packs (the game-data-<game> service)
 │   ├── setup.sh              clones or updates the projects
 │   ├── repos.txt             projects cloned by setup.sh
 │   ├── .env.example          optional settings: GAME_DATA, GAME_DATA_DIR, POSTGRES_PORT
@@ -151,11 +150,14 @@ rpg-platform/
 │   ├── compose.yaml          copied to the server by deploy.sh
 │   ├── deploy.sh             deploy to EC2 (from the PC)
 │   ├── update.sh             pull and restart, run on the server by deploy.sh
-│   ├── create-databases.sh   gdr user and databases, on a new installation
 │   ├── .env.example          the server's .env (passwords, image pins)
 │   ├── env/                  examples of the services' settings (*.env.example)
 │   └── infra/                setup of a new server: README, Nginx, DNS update, IAM policy, swap, docker group
-├── game-data/                export and load the real rule data packs (the data is not here)
+├── game-data/                export and load the real rule data packs (the data is not here);
+│                             its loaders are shared by dev/ and demo/
+├── postgres/
+│   ├── create-db-user.sh     the gdr user the services connect with, shared by dev/, demo/ and prod/
+│   └── create-databases.sh   the databases of the services, owned by gdr, shared likewise
 ├── demo/                     demo zip: production images, Docker only, no git or build
 │   ├── README.md             for whoever tries it (it goes in the zip) and how it works
 │   ├── build-bundle.sh       makes the zip

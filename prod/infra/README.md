@@ -34,7 +34,7 @@ HOSTED_ZONE_ID=Z0123456789ABCDEF   # its Route 53 hosted zone (Route 53 → Host
 | [`update-dns.sh`](update-dns.sh), [`update-dns.service`](update-dns.service), [`update-dns.env.example`](update-dns.env.example) | points the domain to the instance's IP and renews the certificate; domain and zone in `/etc/update-dns.env` | installed at step 5, then **run by systemd at every boot** |
 | [`nginx-gdr.conf.template`](nginx-gdr.conf.template) | Nginx: HTTPS and proxy to the containers (`__DOMAIN__` to replace) | installed at step 6 (again whenever it changes) |
 | [`../.env.example`](../.env.example), [`../env/`](../env) | the deploy's `.env` and the services' settings | step 7 |
-| [`../create-databases.sh`](../create-databases.sh) | creates the `gdr` user and the databases, on an empty data folder | step 8, by itself |
+| [`../../postgres/create-db-user.sh`](../../postgres/create-db-user.sh), [`../../postgres/create-databases.sh`](../../postgres/create-databases.sh) | create the `gdr` user, then the databases owned by it, on an empty data folder | step 8, by itself |
 
 ## 1. EC2 instance
 
@@ -229,8 +229,8 @@ Nothing to do by hand. From the PC:
 ```
 
 On the empty `/srv/gdr/pgdata` the postgres container initializes the cluster and runs
-[`create-databases.sh`](../create-databases.sh): the `gdr` user with `GDR_DB_PASSWORD`, and the
-databases `authentication`, `warhammer`, `lut` and `youtube_stream`, owned by `gdr`. Then each
+[`create-db-user.sh`](../../postgres/create-db-user.sh), the `gdr` user with `GDR_DB_PASSWORD`, then
+[`create-databases.sh`](../../postgres/create-databases.sh), the databases `authentication`, `warhammer`, `lut` and `youtube_stream`, owned by `gdr`. Then each
 backend applies its migrations at startup and creates its tables (see
 [Database migrations](../README.md#database-migrations)). `update.sh` refuses to start on an
 empty data folder if `GDR_DB_PASSWORD` is missing from `.env`.
@@ -269,7 +269,7 @@ To move an existing installation to a new server (or recover it), steps 1-7 are 
 the passwords and keys: use the old server's `.env`, `env/` and `certs/` (the backup of the
 database contains the `gdr` user with its password). `.env` must have `GDR_DB_PASSWORD` too
 (installations older than this setting don't): set it to the password in `env/*.env`
-`DATABASE_URL`, since `create-databases.sh` needs it on the empty folder. Before the first deploy restore the
+`DATABASE_URL`, since `create-db-user.sh` needs it on the empty folder. Before the first deploy restore the
 `pg_dumpall` backup (the *Backup* command in the [production README](../README.md#on-the-server))
 into the empty data folder. On the server, with the dump in `~/gdr.sql`:
 
@@ -280,8 +280,8 @@ docker compose exec -T postgres psql -U postgres -f - < ~/gdr.sql
 rm ~/gdr.sql
 ```
 
-`psql` reports that some roles and databases already exist: `create-databases.sh` created them
-on the empty folder and the dump creates them too; the data is restored anyway, and the dump
+`psql` reports that some roles and databases already exist: `create-db-user.sh` and
+`create-databases.sh` created them on the empty folder and the dump creates them too; the data is restored anyway, and the dump
 sets the `gdr` password again. The dump also contains each database's `drizzle.__drizzle_migrations`, so the
 backends apply only the migrations newer than the dump. Never restore twice into the same data
 folder: the rows would be duplicated.

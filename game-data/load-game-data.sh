@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Run by the game-data-<game> service of compose.yaml (image postgres:17), once the backend
-# of the game is healthy, i.e. its migrations are applied. Also by the game-data service of
-# the demo bundle (demo/compose.yaml), after the init of the game.
+# Loads the real data packs inside a container (image postgres:17), through load.sh. Shared by
+# the development environment (the game-data-<game> service of dev/compose.yaml, once the
+# backend of the game is healthy, i.e. its migrations are applied) and the demo bundle (the
+# game-data service of demo/compose.yaml, after the init of the game; build-bundle.sh copies
+# this file and load.sh into the zip). Expects load.sh at /game-data/load.sh.
 #   GAME_DATA=mock  nothing to do: the backend added the invented demo data
-#   GAME_DATA=real  loads the real data packs from /data (GAME_DATA_DIR, default dev/data/)
+#   GAME_DATA=real  loads the real data packs from /data (in dev: GAME_DATA_DIR, default dev/data/)
 #                   into the empty game database: the rules pack (required), then the demo
 #                   pack (demo users and a character), if present. Already loaded: nothing.
 # A pack in /data is a folder (<game>/, <game>-demo/, as in rpg-game-data) or a zip with it.
@@ -12,7 +14,8 @@
 set -euo pipefail
 
 GAME=${1:?usage: load-game-data.sh <warhammer|lut>}
-DB_URL="postgres://postgres:postgres@postgres:5432/$GAME"
+# the gdr user of the services (postgres/create-db-user.sh); GDR_DB_PASSWORD from compose.yaml
+DB_URL="postgres://gdr:${GDR_DB_PASSWORD:?set GDR_DB_PASSWORD}@postgres:5432/$GAME"
 
 case "${GAME_DATA:-mock}" in
     mock) echo "GAME_DATA=mock: invented demo data, nothing to load"; exit 0 ;;

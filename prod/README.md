@@ -37,7 +37,7 @@ The packages are **public**: the server pulls without logging in, and the images
 ./deploy.sh <lut|warhammer> <host> <pem> [--sync-only]
 ```
 
-Copies `compose.yaml`, `update.sh` and `create-databases.sh` to `~/gdr-docker/` and runs `update.sh` there, in a single ssh connection. `update.sh` does the work on the server: it writes `REGISTRY`, `GAME` and `COMPOSE_PROFILES` into `~/gdr-docker/.env`, checks the prerequisites (Postgres password, data folder, `env/*.env`), runs `docker compose pull` + `up` (it recreates only the containers whose image or definition changed and waits for the healthchecks) and removes the images no longer used. With `--sync-only` it only copies the files and writes `.env` (new installation, before `.env`, `env/` and `certs/` are filled in: see [infra/README.md](infra/README.md#7-application-configuration)).
+Copies `compose.yaml`, `update.sh`, `../postgres/create-db-user.sh` and `../postgres/create-databases.sh` to `~/gdr-docker/` and runs `update.sh` there, in a single ssh connection. `update.sh` does the work on the server: it writes `REGISTRY`, `GAME` and `COMPOSE_PROFILES` into `~/gdr-docker/.env`, checks the prerequisites (Postgres password, data folder, `env/*.env`), runs `docker compose pull` + `up` (it recreates only the containers whose image or definition changed and waits for the healthchecks) and removes the images no longer used. With `--sync-only` it only copies the files and writes `.env` (new installation, before `.env`, `env/` and `certs/` are filled in: see [infra/README.md](infra/README.md#7-application-configuration)).
 
 The services can stay up: there is no need to stop anything before a deploy. A recreated container is down for a few seconds, until its healthcheck passes; the others keep running.
 
@@ -91,7 +91,8 @@ cd ~/gdr-docker && docker compose exec postgres psql -U postgres -d warhammer -c
 ~/gdr-docker/
 ├── compose.yaml                # copied by the deploy (compose.yaml in this folder)
 ├── update.sh                   # copied by the deploy (update.sh in this folder)
-├── create-databases.sh         # copied by the deploy: run by postgres on an empty data folder only
+├── create-db-user.sh           # copied by the deploy (from postgres/): run by postgres on an empty data folder only, first
+├── create-databases.sh         # copied by the deploy (from postgres/): then, the databases owned by gdr
 ├── .env                        # POSTGRES_PASSWORD, GDR_DB_PASSWORD, *_TAG (by hand); REGISTRY, GAME, COMPOSE_PROFILES (by the deploy)
 ├── env/<service>.env           # production configuration, ONLY on the server (chmod 600)
 └── certs/                      # auth-server JWT keys

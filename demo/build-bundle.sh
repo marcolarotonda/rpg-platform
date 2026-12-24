@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Makes the zip of the demo: the files of this folder, plus what the bundle needs from the rest
-# of the repository and the image tags pinned. No real data in it: it is handed over apart.
+# Makes the zip of the demo: the files of this folder, plus the scripts shared with the other
+# environments (the pack loaders of game-data/, the database scripts of postgres/) and the
+# image tags pinned. No real data in it: it is handed over apart.
 #
 # Usage: ./build-bundle.sh <out-dir>
 #   writes <out-dir>/rpg-demo-<date>.zip, with a rpg-demo/ folder inside
@@ -58,7 +59,7 @@ mkdir -p "$B/data"
 
 # the launchers of each system, and scripts/ with what they run
 cp -R "$DEMO"/{compose.yaml,README.md,windows,macos,linux,scripts} "$B/"
-cp "$ROOT/dev/load-game-data.sh" "$ROOT/dev/create-databases.sql" "$ROOT/game-data/load.sh" "$B/scripts/"
+cp "$ROOT/game-data/load-game-data.sh" "$ROOT/game-data/load.sh" "$ROOT/postgres/create-db-user.sh" "$ROOT/postgres/create-databases.sh" "$B/scripts/"
 chmod 755 "$B"/linux/*.sh "$B"/macos/*.command "$B"/scripts/*.sh
 cat >"$B/.env" <<EOF
 # Versions of the images this demo runs (written by build-bundle.sh on $(date +%F))

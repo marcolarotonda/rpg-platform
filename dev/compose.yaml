@@ -31,12 +31,17 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+      # the gdr user the services connect with, as in production (create-db-user.sh).
+      # GDR_DB_PASSWORD is read on an empty volume only: changing it later needs a new volume
+      GDR_DB_PASSWORD: ${GDR_DB_PASSWORD:-gdr}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       # the volume of the mode in the service itself: switching mode recreates the container
       - pgdata-${GAME_DATA:-mock}:/var/lib/postgresql/data
-      - ./create-databases.sql:/docker-entrypoint-initdb.d/create-databases.sql:ro
+      # run on an empty volume only, in alphabetical order: the user, then the databases it owns
+      - ../postgres/create-db-user.sh:/docker-entrypoint-initdb.d/01-create-db-user.sh:ro
+      - ../postgres/create-databases.sh:/docker-entrypoint-initdb.d/02-create-databases.sh:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres"]
       interval: 2s
@@ -47,7 +52,7 @@ services:
     # JWT keys, schema, roles and demo users when missing, then the server in watch mode
     command: ["sh", "-c", "npm run db:init && exec npm run dev"]
     environment:
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/authentication
+      DATABASE_URL: postgres://gdr:${GDR_DB_PASSWORD:-gdr}@postgres:5432/authentication
       API_PREFIX: /auth/v1
       SERVER_PORT: 3000
       FRONTEND_URL: http://localhost:4200
@@ -77,7 +82,7 @@ services:
     build: { context: ../projects/youtube-stream, target: base }
     command: ["npm", "run", "dev"]
     environment:
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/youtube_stream
+      DATABASE_URL: postgres://gdr:${GDR_DB_PASSWORD:-gdr}@postgres:5432/youtube_stream
       API_PREFIX: /youtube_stream/v1
       SERVER_PORT: 3002
       FRONTEND_URL: http://localhost:4200
@@ -97,7 +102,7 @@ services:
     # the invented demo data only with GAME_DATA=mock (real data: game-data-warhammer loads it)
     command: ["sh", "-c", "SEED_DEMO=$$([ \"$$GAME_DATA\" = mock ] && echo true || echo false) npm run db:init && exec npm run dev"]
     environment:
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/warhammer
+      DATABASE_URL: postgres://gdr:${GDR_DB_PASSWORD:-gdr}@postgres:5432/warhammer
       GAME_DATA: ${GAME_DATA:-mock}
       API_PREFIX: /warhammer/v1
       SERVER_PORT: 3003
@@ -125,7 +130,7 @@ services:
     # the invented demo data only with GAME_DATA=mock (real data: game-data-lut loads it)
     command: ["sh", "-c", "SEED_DEMO=$$([ \"$$GAME_DATA\" = mock ] && echo true || echo false) npm run db:init && exec npm run dev"]
     environment:
-      DATABASE_URL: postgres://postgres:postgres@postgres:5432/lut
+      DATABASE_URL: postgres://gdr:${GDR_DB_PASSWORD:-gdr}@postgres:5432/lut
       GAME_DATA: ${GAME_DATA:-mock}
       API_PREFIX: /lut/v1
       SERVER_PORT: 3001
@@ -155,11 +160,11 @@ services:
     # only for psql: a tmpfs where the image declares its data VOLUME, or every run would leave
     # an empty anonymous volume behind
     tmpfs: &no-data-volume /var/lib/postgresql/data
-    command: ["bash", "/dev-scripts/load-game-data.sh", "warhammer"]
+    command: ["bash", "/game-data/load-game-data.sh", "warhammer"]
     environment: &game-data-env
       GAME_DATA: ${GAME_DATA:-mock}
+      GDR_DB_PASSWORD: ${GDR_DB_PASSWORD:-gdr}
     volumes: &game-data-volumes
-      - ./load-game-data.sh:/dev-scripts/load-game-data.sh:ro
       - ../game-data:/game-data:ro
       - ${GAME_DATA_DIR:-./data}:/data:ro
     depends_on:
@@ -169,7 +174,7 @@ services:
     profiles: [lut]
     image: postgres:17
     tmpfs: *no-data-volume
-    command: ["bash", "/dev-scripts/load-game-data.sh", "lut"]
+    command: ["bash", "/game-data/load-game-data.sh", "lut"]
     environment: *game-data-env
     volumes: *game-data-volumes
     depends_on:
