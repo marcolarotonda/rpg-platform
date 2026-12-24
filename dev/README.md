@@ -12,7 +12,8 @@ cd rpg-platform/dev
 ```
 
 `start.sh` clones the projects the first time, then starts everything; Ctrl+C stops it.
-It is a shortcut for:
+**Every start with `start.sh` begins from scratch**: it deletes the database volume of the chosen
+mode, with everything done in it. To keep the data between starts, use Docker Compose directly:
 
 ```bash
 ./setup.sh                                        # clones the projects into ../projects/
@@ -32,9 +33,11 @@ and the ports published on localhost.
 The first start builds the images (a few minutes), then auth-server and the game backend
 run `npm run db:init`: auth-server creates the JWT keys, each of them applies its database
 migrations (see [below](#changing-the-database-schema)) and, on an empty database, adds
-the demo data ([invented or real](#game-data)). Later starts only apply the migrations
-they don't have yet. To start over from scratch (demo data included), delete the database
-volume of the current mode with `docker compose --profile warhammer down -v`.
+the demo data ([invented or real](#game-data)). `./start.sh` does this at every
+start, on a new database. With `docker compose up` the database stays, and later starts only
+apply the migrations it doesn't have yet.
+
+`start.sh` runs `docker compose up` with `--build` and `--watch`.
 
 `--build` rebuilds the images whose project changed (for example after `./setup.sh`
 has pulled new commits): without it Compose reuses the existing images and runs the old
@@ -72,7 +75,7 @@ database; the pending ones run in order, in one transaction: if one fails, none 
 
 Rules:
 
-- **Never edit or delete a committed migration.** A database that already applied it won't
+- **Never edit or delete a migration that is in `main`.** A database that already applied it won't
   run it again: fix things with a new migration. Same for `drizzle/meta/`: drizzle-kit
   writes it.
 - **No down migrations**: undoing a change is a new migration that does the opposite.
@@ -91,12 +94,10 @@ Rules:
          the backend starts, the inventory table doesn't exist
   ```
 
-  While working on a branch change the models freely; run `generate` once, right before the
-  merge. If two branches both add a migration, after merging the first one, in the second:
-  delete its migration (the `.sql` file, its snapshot in `drizzle/meta/` and its entry in
-  `_journal.json`), merge `main`, run `generate` again. The new migration is newer and starts
-  from the schema with the first branch's changes (no conflicts in `_journal.json` and in the
-  snapshots either).
+  So the order of the migrations must be the order in which the branches reach `main`. If
+  another migration gets there first, yours is out of date: discard it and generate it again
+  on top of the updated `main`. You lose nothing, because the change is in the models and the
+  migration is only derived from them (one written by hand must be carried over by hand).
 - **What the models can't express** (triggers, functions, data fixes):
   `npm run db:generate -- --custom --name <name>` creates an empty migration to write by
   hand (e.g. warhammer-be's `0001_group_specialization_triggers.sql`).
@@ -158,14 +159,14 @@ dev/data/
 ```
 
 The folders `warhammer/`, `warhammer-demo/` of the private repository `rpg-game-data` work
-too, or point to its clone with `GAME_DATA_DIR=../../rpg-game-data` (in `.env`). At the first
-start in real mode, the `game-data-<game>` service loads them into the empty database, after
+too, or point to its clone with `GAME_DATA_DIR=../../rpg-game-data` (in `.env`). At every
+`./start.sh <game> --real`, the `game-data-<game>` service loads them into the empty database, after
 the backend applied the migrations; then the frontend starts. If the rules pack is missing,
 the start stops with a message. Packs and loading: [game-data/README.md](../game-data/README.md).
 
-**Switching** keeps the data of both modes: each has its own database volume
-(`rpg-platform_pgdata-mock`, `rpg-platform_pgdata-real`), with all the databases (auth too).
-`down -v` deletes only the volume of the current mode.
+Each mode has its own database volume (`rpg-platform_pgdata-mock`, `rpg-platform_pgdata-real`),
+with all the databases of both games (auth too): `./start.sh` deletes only the one of the mode
+it starts.
 
 **New packs** (e.g. after a migration): the database loads them only when empty, so start
-over the real mode with `GAME_DATA=real docker compose --profile warhammer down -v`.
+with `./start.sh warhammer --real`.

@@ -58,10 +58,16 @@ $env:GAME_DATA = $gameData
 $port = if ($env:DEMO_PORT) { $env:DEMO_PORT } else { '8080' }
 $url = "http://localhost:$port"
 
-# what is running (another game or mode) stops first; the data stays in its volume
+# what is running (another game or mode) stops first
 $env:COMPOSE_PROFILES = 'warhammer,lut'
 docker compose down --remove-orphans
 $env:COMPOSE_PROFILES = $game
+# every start from an empty database: the volume of the mode (<project>_<volume> of compose.yaml)
+$volume = "rpg-demo_pgdata-$gameData"
+if (docker volume ls --quiet --filter "name=^$volume`$") {
+    docker volume rm $volume | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-Host "Could not delete the old data ($volume)"; exit 1 }
+}
 
 $label = if ($gameData -eq 'real') { 'real' } else { 'invented' }
 Write-Host "Starting $game with the $label data."

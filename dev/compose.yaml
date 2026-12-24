@@ -9,7 +9,8 @@
 # Game data: GAME_DATA=mock (default) is the invented demo data the backends add by
 # themselves; GAME_DATA=real loads the real data packs found in GAME_DATA_DIR (default ./data)
 # through the game-data-<game> service. Each mode has its own database volume
-# (rpg-platform_pgdata-mock / -real): switching keeps the data of both. Set them in .env
+# (rpg-platform_pgdata-mock / -real): start.sh deletes it at every start, docker compose up
+# keeps it. Set them in .env
 # (see .env.example) or on the command line.
 #
 # Each service runs from the "base" stage of its Dockerfile (all dependencies and the

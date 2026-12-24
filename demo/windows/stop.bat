@@ -1,5 +1,5 @@
 @echo off
-rem Windows: double-click to stop the demo. The data stays: the next start finds it again.
+rem Windows: double-click to stop the demo. The next start begins from scratch.
 rem the demo folder, where compose.yaml is
 cd /d "%~dp0.."
 set GAME=warhammer

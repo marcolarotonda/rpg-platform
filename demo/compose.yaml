@@ -10,7 +10,8 @@
 #   postgres -> auth-init, <game>-init (one-shot: JWT keys, migrations, invented data)
 #            -> game-data (one-shot: real data packs, GAME_DATA=real only)
 #            -> the services -> proxy on http://localhost:${DEMO_PORT:-8080}
-# Each mode has its own database volume (pgdata-mock / pgdata-real): switching keeps both.
+# Each mode has its own database volume (pgdata-mock / pgdata-real); the start
+# scripts delete it first, so every start begins from scratch.
 
 name: rpg-demo
 

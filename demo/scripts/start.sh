@@ -7,7 +7,8 @@
 #   no game     asks which game and which data
 #   --real      the real data: the files you received (rpg-data-<game>.zip,
 #               rpg-data-<game>-demo.zip) in the data folder of the demo
-# Another game or mode replaces the running one; each mode keeps its own data.
+# Every start begins from scratch: what is running stops, and the database of the chosen mode is
+# deleted and created again (what was done in the demo is lost).
 set -euo pipefail
 # the demo folder, where compose.yaml is
 cd "$(dirname "$0")/.."
@@ -68,8 +69,13 @@ fi
 export GAME GAME_DATA COMPOSE_PROFILES=$GAME
 URL="http://localhost:${DEMO_PORT:-8080}"
 
-# what is running (another game or mode) stops first; the data stays in its volume
+# what is running (another game or mode) stops first
 COMPOSE_PROFILES=warhammer,lut docker compose down --remove-orphans
+# every start from an empty database: the volume of the mode (<project>_<volume> of compose.yaml)
+volume=rpg-demo_pgdata-$GAME_DATA
+if docker volume inspect "$volume" >/dev/null 2>&1; then
+    docker volume rm "$volume" >/dev/null
+fi
 
 echo "Starting $GAME with the $([ "$GAME_DATA" = real ] && echo real || echo invented) data."
 echo "The first time Docker downloads the images: a few minutes."

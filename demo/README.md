@@ -28,24 +28,20 @@ Log in with:
 | `master@demo.local` | `demo-password` | game master |
 | `player@demo.local` | `demo-password` | player, with a character |
 
+**Every start begins from scratch**: the changes you made (characters, accounts...), in both
+games, are deleted without asking, and the initial data comes back.
+
 From a terminal the questions can be skipped: `linux/start.sh warhammer`,
 `linux/start.sh lut --real` (Windows: `windows\start.bat warhammer`).
 
 ## Stop
 
 `stop.bat` (Windows), `stop.command` (macOS), `stop.sh` (Linux), in the folder of your system.
-What you did stays: the next start finds it again. Starting another game, or the other data, stops the running one first.
+Starting another game, or the other data, stops the running one first.
 
-## Reset
-
-Deletes the changes you made, in both games, and brings the demo back to the initial data.
-
-Run `reset.bat` (Windows), `reset.command` (macOS) or `reset.sh` (Linux), in the folder of your
-system, and choose what to delete: what you did with the invented data, with the real data, or
-everything. Then start the demo as usual. The files in the `data` folder are not deleted.
-
-From a terminal: `linux/reset.sh mock` (invented data), `real` or `all`; `--yes` skips the
-confirmation (Windows: `windows\reset.bat all`).
+To delete also the saved data, when you no longer need the demo, stop it and run in a terminal:
+`docker volume rm rpg-demo_pgdata-mock rpg-demo_pgdata-real rpg-demo_jwt-keys`
+(a volume that doesn't exist gives an error: ignore it).
 
 ## The data
 
@@ -55,7 +51,7 @@ confirmation (Windows: `windows\reset.bat all`).
   demo accounts), copy them, without extracting them, into the `data` folder in the main folder
   of the demo. Then start the demo and choose the real data.
 
-The two kinds of data are kept apart: switching between them loses nothing.
+The files in the `data` folder are never deleted: the real data is loaded from them at every start.
 
 ## Problems
 
@@ -109,17 +105,17 @@ The launchers in `windows/`, `macos/` and `linux/` contain no logic: they call t
 | Action | Windows | macOS, Linux |
 |---|---|---|
 | start | `scripts/start.ps1` | `scripts/start.sh` |
-| reset | `scripts/reset.ps1` | `scripts/reset.sh` |
 | stop | `docker compose down`, written directly in `windows/stop.bat` | `scripts/stop.sh` (`docker compose down`) |
 
 The start scripts:
 
 1. set `GAME` (also used as the Compose profile) and `GAME_DATA`;
 2. stop whatever is running;
-3. run `docker compose up --detach --wait`.
+3. delete the database volume of the chosen mode (`pgdata-mock` or `pgdata-real`);
+4. run `docker compose up --detach --wait`.
 
-At every start the init containers apply only the new migrations, and add no data to a
-database that is not empty.
+So at every start the init containers apply all the migrations to an empty database and add the
+initial data. The `jwt-keys` volume stays.
 
 ### Making the zip
 

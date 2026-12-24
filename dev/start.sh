@@ -7,8 +7,9 @@
 #   --real     the real data of the game: its data packs in dev/data/ (rpg-data-<game>.zip and
 #              rpg-data-<game>-demo.zip, or the folders of rpg-game-data), or in GAME_DATA_DIR
 #
-# The two modes have separate databases: switching keeps what was done in each.
-# Same as: GAME_DATA=<mock|real> docker compose --profile <game> up --build --watch
+# Every start begins from scratch: the database volume of the chosen mode is deleted and created
+# again. To keep the data, start without this script:
+#   GAME_DATA=<mock|real> docker compose --profile <game> up --build --watch
 set -euo pipefail
 DEV=$(cd "$(dirname "$0")" && pwd)
 cd "$DEV"
@@ -57,4 +58,13 @@ echo "The first time it takes a few minutes. Then open http://localhost:4200"
 echo "Demo accounts: master@demo.local / player@demo.local, password demo-password. Stop: Ctrl+C"
 echo
 export GAME_DATA
+
+# what is running stops, then the volume of the mode (<project>_<volume> of compose.yaml) goes
+docker compose --profile warhammer --profile lut down --remove-orphans
+volume=rpg-platform_pgdata-$GAME_DATA
+if docker volume inspect "$volume" >/dev/null 2>&1; then
+    docker volume rm "$volume" >/dev/null
+    echo "Database deleted, starting from scratch: $volume"
+fi
+
 exec docker compose --profile "$GAME" up --build --watch

@@ -112,7 +112,8 @@ demo and development use invented data; whoever has the data packs can use the r
 
 A zip with a launcher for Windows, macOS and Linux: no git, no build, nothing to install
 but Docker. It starts the production images and opens http://localhost:8080 with a game
-master and a player account ready to use; another launcher stops it or starts it over.
+master and a player account ready to use; another launcher stops it. Every start begins from
+scratch, with the initial data.
 The zip is made with `demo/build-bundle.sh`.
 
 ### Development
@@ -125,6 +126,7 @@ cd rpg-platform/dev
 
 It clones the projects into `projects/` (ignored by git), builds them and runs them in
 Docker in watch mode, on http://localhost:4200, with the same demo accounts.
+Every `./start.sh` begins from scratch here too: it deletes and creates again the local database.
 
 ### Production
 
@@ -162,8 +164,8 @@ rpg-platform/
 │   ├── README.md             for whoever tries it (it goes in the zip) and how it works
 │   ├── build-bundle.sh       makes the zip
 │   ├── compose.yaml
-│   ├── windows/, macos/, linux/   the launchers of each system: start, stop, reset
-│   └── scripts/              what the launchers run (start, stop, reset: .sh and .ps1), nginx.conf
+│   ├── windows/, macos/, linux/   the launchers of each system: start, stop
+│   └── scripts/              what the launchers run (start, stop: .sh and .ps1), nginx.conf
 └── projects/                 created by dev/setup.sh, ignored by git
     ├── auth-server/
     ├── campaign-manager/
