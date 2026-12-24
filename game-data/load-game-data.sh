@@ -5,7 +5,7 @@
 # game-data service of demo/compose.yaml, after the init of the game; build-bundle.sh copies
 # this file and load.sh into the zip). Expects load.sh at /game-data/load.sh.
 #   GAME_DATA=mock  nothing to do: the backend added the invented demo data
-#   GAME_DATA=real  loads the real data packs from /data (in dev: GAME_DATA_DIR, default dev/data/)
+#   GAME_DATA=real  loads the real data packs from /data (in dev: GAME_DATA_DIR of dev/.env)
 #                   into the empty game database: the rules pack (required), then the demo
 #                   pack (demo users and a character), if present. Already loaded: nothing.
 # A pack in /data is a folder (<game>/, <game>-demo/, as in rpg-game-data) or a zip with it.
@@ -79,7 +79,7 @@ load() {
 RULES=$(find_pack "$GAME")
 DEMO=$(find_pack "$GAME-demo")
 if [ -z "$RULES" ]; then
-    echo "GAME_DATA=real, but no rules pack of $GAME in ${DATA_HINT:-the data folder (dev/data/ or GAME_DATA_DIR)}:"
+    echo "GAME_DATA=real, but no rules pack of $GAME in ${DATA_HINT:-the data folder (GAME_DATA_DIR in dev/.env)}:"
     echo "copy there rpg-data-$GAME.zip (or the $GAME/ folder of rpg-game-data), then start again."
     echo "Or start with the invented data: GAME_DATA=mock."
     exit 1

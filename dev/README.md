@@ -114,8 +114,7 @@ Rules:
 | [`compose.yaml`](compose.yaml) | PostgreSQL, the services and the frontend in watch mode |
 | [`setup.sh`](setup.sh) | clones the projects listed in `repos.txt` into `../projects/`, or updates them (`--no-pull` to skip the update) |
 | [`repos.txt`](repos.txt) | the projects and their git URLs |
-| [`.env.example`](.env.example) | optional settings (`GAME_DATA`, `GAME_DATA_DIR`, the host ports): copy to `.env` |
-| `data/` | the real data packs, if you have them (ignored by git) |
+| [`.env.example`](.env.example) | settings (`GAME_DATA_DIR`, required for the real data; `GAME_DATA`, the host ports): copy to `.env` |
 
 The Compose project is named `rpg-platform` (`name:` in `compose.yaml`): containers and
 the database volumes are `rpg-platform*`, not `dev-*`.
@@ -150,18 +149,25 @@ backend has it in `src/db/demo/`, auth-server has the demo users in `src/db/demo
 The production images contain it too, for the demo bundle ([demo/README.md](../demo/README.md)),
 but the production server never runs it.
 
-**Real data.** Put the data packs you received in `dev/data/` (ignored by git), as they are:
+**Real data.** Write in `dev/.env` (ignored by git) the folder where your data packs are,
+relative to `dev/`. It is required, there is no default folder:
 
 ```
-dev/data/
+GAME_DATA_DIR=../../rpg-game-data
+```
+
+It can be the clone of the private repository `rpg-game-data`, or any folder with the zips you
+received, as they are:
+
+```
+<GAME_DATA_DIR>/
 ├── rpg-data-warhammer.zip        the rules (required)
 └── rpg-data-warhammer-demo.zip   the demo users' game data and a character (optional)
 ```
 
-The folders `warhammer/`, `warhammer-demo/` of the private repository `rpg-game-data` work
-too, or point to its clone with `GAME_DATA_DIR=../../rpg-game-data` (in `.env`). At every
+At every
 `./start.sh <game> --real`, the `game-data-<game>` service loads them into the empty database, after
-the backend applied the migrations; then the frontend starts. If the rules pack is missing,
+the backend applied the migrations; then the frontend starts. If `GAME_DATA_DIR` is not set or the rules pack is missing,
 the start stops with a message. Packs and loading: [game-data/README.md](../game-data/README.md).
 
 Each mode has its own database volume (`rpg-platform_pgdata-mock`, `rpg-platform_pgdata-real`),

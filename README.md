@@ -145,8 +145,7 @@ rpg-platform/
 │   ├── compose.yaml
 │   ├── setup.sh              clones or updates the projects
 │   ├── repos.txt             projects cloned by setup.sh
-│   ├── .env.example          optional settings: GAME_DATA, GAME_DATA_DIR, POSTGRES_PORT
-│   └── data/                 the real data packs, if you have them (ignored by git)
+│   └── .env.example          settings: GAME_DATA_DIR (for the real data), GAME_DATA, ports
 ├── prod/                     production on EC2
 │   ├── README.md
 │   ├── compose.yaml          copied to the server by deploy.sh

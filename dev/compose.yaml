@@ -7,7 +7,7 @@
 #   docker compose --profile warhammer up --build --watch   or: --profile lut
 #
 # Game data: GAME_DATA=mock (default) is the invented demo data the backends add by
-# themselves; GAME_DATA=real loads the real data packs found in GAME_DATA_DIR (default ./data)
+# themselves; GAME_DATA=real loads the real data packs found in GAME_DATA_DIR (no default)
 # through the game-data-<game> service. Each mode has its own database volume
 # (rpg-platform_pgdata-mock / -real): start.sh deletes it at every start, docker compose up
 # keeps it. Set them in .env
@@ -167,7 +167,8 @@ services:
       GDR_DB_PASSWORD: ${GDR_DB_PASSWORD:-gdr}
     volumes: &game-data-volumes
       - ../game-data:/game-data:ro
-      - ${GAME_DATA_DIR:-./data}:/data:ro
+      # needed with GAME_DATA=real only; not set: /dev/null, i.e. no packs
+      - ${GAME_DATA_DIR:-/dev/null}:/data:ro
     depends_on:
       warhammer-be: { condition: service_healthy }
 

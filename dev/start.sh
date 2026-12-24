@@ -4,8 +4,9 @@
 #
 # Usage: ./start.sh <warhammer|lut> [--real]
 #   (default)  invented demo data
-#   --real     the real data of the game: its data packs in dev/data/ (rpg-data-<game>.zip and
-#              rpg-data-<game>-demo.zip, or the folders of rpg-game-data), or in GAME_DATA_DIR
+#   --real     the real data of the game: its data packs (rpg-data-<game>.zip and
+#              rpg-data-<game>-demo.zip, or the folders of rpg-game-data), in the folder set
+#              as GAME_DATA_DIR in .env. Required: there is no default folder
 #
 # Every start begins from scratch: the database volume of the chosen mode is deleted and created
 # again. To keep the data, start without this script:
@@ -42,11 +43,22 @@ fi
 
 # real data: the packs must be there (game-data-<game> checks them in detail)
 if [ "$GAME_DATA" = real ]; then
-    DATA_DIR=${GAME_DATA_DIR:-$DEV/data}
+    # from .env, as Docker Compose does (a variable on the command line wins, for both)
+    if [ -z "${GAME_DATA_DIR+set}" ] && [ -f .env ]; then
+        GAME_DATA_DIR=$(sed -nE 's/^[[:space:]]*GAME_DATA_DIR=//p' .env | tail -n 1 |
+            sed -E "s/[[:space:]]+#.*//; s/[[:space:]]+\$//; s/^([\"'])(.*)\1\$/\2/")
+    fi
+    if [ -z "${GAME_DATA_DIR:-}" ]; then
+        echo "GAME_DATA_DIR is not set: the folder of the real data."
+        echo "Write it in $DEV/.env, for example:"
+        echo "GAME_DATA_DIR=../../rpg-game-data"
+        exit 1
+    fi
+    DATA_DIR=${GAME_DATA_DIR/#\~\//$HOME/}
     shopt -s nullglob
     zips=("$DATA_DIR"/*.zip)
     if [ ! -f "$DATA_DIR/$GAME/manifest" ] && [ ${#zips[@]} -eq 0 ]; then
-        echo "No real data of $GAME in $DATA_DIR."
+        echo "No real data of $GAME in $DATA_DIR (GAME_DATA_DIR)."
         echo "Copy there the files you received (rpg-data-$GAME.zip and rpg-data-$GAME-demo.zip),"
         echo "then run again: $0 $GAME --real"
         exit 1
